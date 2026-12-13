@@ -1,0 +1,337 @@
+import Foundation
+
+// Pure data layer: reads local agent logs, returns Rows. Every function takes `now`, `home` and `env`
+// so tests can inject them. No network, no credential store, no secrets. Only numeric fields of logs are read.
+
+// MARK: - Model
+
+/// One rate-limit window. `left` is % left (nil = unknown, i.e. an estimate). `idle` = its reset time has passed.
+struct Win: Equatable {
+    var left: Double?
+    var resetsAt: Date?
+    var idle: Bool
+}
+
+struct Row: Equatable {
+    var agent: String
+    var plan: String? = nil
+    var exact = false          // true = percent comes straight from the agent, false = estimate / no data
+    var five: Win? = nil
+    var week: Win? = nil
+    var tokens: Int? = nil     // "fresh" tokens in the current window (cache reads excluded)
+    var asOf: Date
+    var note: String? = nil
+
+    /// Lowest % left over this row's windows; nil unless exact.
+    var worstLeft: Double? { exact ? [five?.left, week?.left].compactMap { $0 }.min() : nil }
+}
+
+let fiveHours: TimeInterval = 5 * 3600
+let lookBack: TimeInterval = 10 * 3600   // ponytail: 10 h = 2 windows; unbroken activity longer than that mis-places the block start
+
+// MARK: - Formatting
+
+func fmtTokens(_ n: Int) -> String {
+    if n >= 1_000_000 { return String(format: "%.1fM", Double(n) / 1e6) }
+    if n >= 100_000 { return "\(n / 1000)k" }
+    if n >= 1_000 { return String(format: "%.1fk", Double(n) / 1e3) }
+    return "\(n)"
+}
+
+func fmtDuration(_ s: TimeInterval) -> String {
+    let m = Int(max(0, s) / 60)
+    if m < 1 { return "<1m" }
+    if m < 60 { return "\(m)m" }
+    if m < 1440 { return "\(m / 60)h \(m % 60)m" }
+    return "\(m / 1440)d \((m % 1440) / 60)h"
+}
+
+/// Whole percent, rounded down: never promise more budget than there is.
+func fmtPct(_ left: Double) -> String { "\(Int(max(0, min(100, left)).rounded(.down)))%" }
+
+func fmtClock(_ d: Date, weekday: Bool) -> String {
+    weekday ? d.formatted(.dateTime.weekday(.abbreviated).hour().minute()) : d.formatted(date: .omitted, time: .shortened)
+}
+
+extension Row {
+    /// Text lines shown under the headline (popover and --print share this).
+    func lines(now: Date) -> [String] {
+        var out: [String] = []
+        for (label, w) in [("5h", five), ("7d", week)] {
+            guard let w else { continue }
+            let est = w.left == nil ? " (estimated)" : ""
+            if w.idle {
+                out.append("\(label) window\(est): idle" + (w.left != nil ? ", 100% left" : "") + ", new window starts with your next message")
+                continue
+            }
+            let reset = w.resetsAt.map { "resets in \(fmtDuration($0.timeIntervalSince(now))) (at \(fmtClock($0, weekday: label == "7d")))" } ?? ""
+            out.append("\(label) window\(est): " + (w.left.map { "\(fmtPct($0)) left, " } ?? "") + reset)
+        }
+        if let t = tokens { out.append("Fresh tokens this window: \(fmtTokens(t))") }
+        let age = now.timeIntervalSince(asOf)
+        if age > 120 { out.append("as of \(fmtDuration(age)) ago") }
+        if let n = note { out.append(n) }
+        return out
+    }
+}
+
+/// Worst (lowest % left) exact rows first, then the rest.
+func sortRows(_ rows: [Row]) -> [Row] {
+    rows.sorted { a, b in
+        switch (a.worstLeft, b.worstLeft) {
+        case let (x?, y?): return x != y ? x < y : a.agent < b.agent
+        case (_?, nil): return true
+        case (nil, _?): return false
+        default: return a.agent < b.agent
+        }
+    }
+}
+
+/// Menu bar text: lowest % left over all exact rows, "—" when there is none.
+func titleText(_ rows: [Row]) -> String {
+    rows.compactMap(\.worstLeft).min().map(fmtPct) ?? "—"
+}
+
+// MARK: - File helpers
+
+private let isoFrac: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+private let isoPlain = ISO8601DateFormatter()
+
+func isoDate(_ v: Any?) -> Date? {
+    guard let s = v as? String else { return nil }
+    return isoFrac.date(from: s) ?? isoPlain.date(from: s)
+}
+
+func int(_ v: Any?) -> Int { (v as? NSNumber)?.intValue ?? 0 }
+
+/// Epoch seconds (tolerates milliseconds).
+func epoch(_ v: Any?) -> Date? {
+    guard let n = (v as? NSNumber)?.doubleValue, n > 0 else { return nil }
+    return Date(timeIntervalSince1970: n > 1e11 ? n / 1000 : n)
+}
+
+func tilde(_ url: URL, home: URL) -> String {
+    url.path.hasPrefix(home.path) ? "~" + url.path.dropFirst(home.path.count) : url.path
+}
+
+/// Calls `body` with the parsed JSON object of each line of `url` that contains `needle`. Bad lines are skipped.
+func forEachJSONLine(_ url: URL, containing needle: String, _ body: ([String: Any]) -> Void) {
+    guard let data = try? Data(contentsOf: url, options: .alwaysMapped) else { return }
+    let n = Array(needle.utf8)
+    data.withUnsafeBytes { (buf: UnsafeRawBufferPointer) in
+        guard let base = buf.baseAddress else { return }
+        var s = 0
+        while s < buf.count {
+            let e = memchr(base + s, 0x0A, buf.count - s).map { base.distance(to: UnsafeRawPointer($0)) } ?? buf.count
+            if e > s, memmem(base + s, e - s, n, n.count) != nil,
+               let o = try? JSONSerialization.jsonObject(with: Data(bytes: base + s, count: e - s)) as? [String: Any] {
+                body(o)
+            }
+            s = e + 1
+        }
+    }
+}
+
+/// `*.jsonl` files under `dir` modified at or after `cutoff`, newest first. `prefix` filters on file name.
+// ponytail: walks the whole tree and stats every file; add a date-folder skip if a pass ever takes >1 s.
+func recentFiles(under dir: URL, since cutoff: Date, prefix: String = "") -> [(url: URL, mtime: Date)] {
+    let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
+    guard let it = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: keys) else { return [] }
+    var out: [(URL, Date)] = []
+    for case let u as URL in it where u.pathExtension == "jsonl" && u.lastPathComponent.hasPrefix(prefix) {
+        guard let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true,
+              let m = v.contentModificationDate, m >= cutoff else { continue }
+        out.append((u, m))
+    }
+    return out.sorted { $0.1 > $1.1 }
+}
+
+// MARK: - Codex
+
+struct Lim { var used: Double; var resetsAt: Date }
+
+func codexFresh(_ u: [String: Any]) -> Int { max(0, int(u["input_tokens"]) - int(u["cached_input_tokens"])) + int(u["output_tokens"]) }
+
+private func makeWin(_ l: Lim, now: Date) -> Win {
+    l.resetsAt <= now ? Win(left: 100, resetsAt: l.resetsAt, idle: true)
+                      : Win(left: max(0, min(100, 100 - l.used)), resetsAt: l.resetsAt, idle: false)
+}
+
+/// Fresh tokens since `start`: per file, the growth of the cumulative `total_token_usage` (repeats count 0, drops clamp to 0).
+func codexTokens(files: [(url: URL, mtime: Date)], since start: Date, now: Date) -> Int {
+    var total = 0
+    for f in files where f.mtime >= start {
+        var prev = 0
+        forEachJSONLine(f.url, containing: "token_count") { o in
+            guard let p = o["payload"] as? [String: Any], p["type"] as? String == "token_count",
+                  let u = (p["info"] as? [String: Any])?["total_token_usage"] as? [String: Any],
+                  let ts = isoDate(o["timestamp"]) else { return }
+            let cur = codexFresh(u)
+            if ts >= start && ts <= now { total += max(0, cur - prev) }
+            prev = cur
+        }
+    }
+    return total
+}
+
+func codex(home: URL, env: [String: String], now: Date) -> Row {
+    let base = env["CODEX_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".codex")
+    let dir = base.appendingPathComponent("sessions")
+    var row = Row(agent: "Codex", asOf: now)
+    guard FileManager.default.fileExists(atPath: dir.path) else {
+        row.note = "no Codex sessions found in \(tilde(dir, home: home))"
+        return row
+    }
+    let files = recentFiles(under: dir, since: .distantPast, prefix: "rollout-")
+
+    // Newest account-level rate_limits: last such event of the most recently modified file that has one.
+    var found: (rl: [String: Any], at: Date)?
+    for f in files.prefix(30) where found == nil {
+        forEachJSONLine(f.url, containing: "rate_limits") { o in
+            guard let p = o["payload"] as? [String: Any], p["type"] as? String == "token_count",
+                  let rl = p["rate_limits"] as? [String: Any], let ts = isoDate(o["timestamp"]) else { return }
+            let id = rl["limit_id"] as? String
+            guard id == nil || id == "codex" else { return }
+            if found == nil || ts >= found!.at { found = (rl, ts) }
+        }
+    }
+    guard let (rl, at) = found else {
+        row.note = "no rate-limit data in Codex sessions (\(files.count) files checked)"
+        return row
+    }
+
+    // Classify windows by length, not by primary/secondary slot.
+    var five: (Lim, Int)?, week: (Lim, Int)?
+    for key in ["primary", "secondary"] {
+        guard let w = rl[key] as? [String: Any], let used = (w["used_percent"] as? NSNumber)?.doubleValue,
+              let reset = epoch(w["resets_at"]) else { continue }
+        let mins = int(w["window_minutes"])
+        let entry = (Lim(used: used, resetsAt: reset), mins)
+        if mins > 0 && mins <= 300 { if five == nil { five = entry } } else if week == nil { week = entry }
+    }
+    guard five != nil || week != nil else {
+        row.note = "rate-limit data unreadable (schema changed?)"
+        return row
+    }
+    row.exact = true
+    row.asOf = at
+    row.five = five.map { makeWin($0.0, now: now) }
+    row.week = week.map { makeWin($0.0, now: now) }
+    if let p = rl["plan_type"] as? String {   // only letters/digits, short: log text is never shown as-is
+        let clean = String(p.filter { $0.isLetter || $0.isNumber }.prefix(12))
+        row.plan = clean.isEmpty ? nil : clean
+    }
+    if let (lim, mins) = five ?? week {
+        let start = lim.resetsAt.addingTimeInterval(-Double(max(mins, 1)) * 60)
+        row.tokens = lim.resetsAt <= now ? nil : codexTokens(files: files, since: start, now: now)
+    }
+    return row
+}
+
+// MARK: - Claude
+
+struct Ev { var ts: Date; var tokens: Int }
+
+func claudeFresh(_ u: [String: Any]) -> Int { int(u["input_tokens"]) + int(u["output_tokens"]) + int(u["cache_creation_input_tokens"]) }
+
+/// Deduped assistant usage events (by message.id + requestId, globally) in the last `lookBack`. Streaming repeats keep the largest count.
+func claudeEvents(projects: [URL], now: Date) -> [Ev] {
+    var byKey: [String: Ev] = [:]
+    var anon = 0
+    for dir in projects {
+        for f in recentFiles(under: dir, since: now.addingTimeInterval(-lookBack)) {
+            forEachJSONLine(f.url, containing: "\"usage\"") { o in
+                guard o["type"] as? String == "assistant", let m = o["message"] as? [String: Any],
+                      let u = m["usage"] as? [String: Any], let ts = isoDate(o["timestamp"]), ts <= now else { return }
+                var key: String
+                if let id = m["id"] as? String, let rq = o["requestId"] as? String, !id.isEmpty, !rq.isEmpty { key = id + "|" + rq }
+                else { anon += 1; key = "line-\(anon)" }
+                let ev = Ev(ts: ts, tokens: claudeFresh(u))
+                if let old = byKey[key] { byKey[key] = Ev(ts: min(old.ts, ev.ts), tokens: max(old.tokens, ev.tokens)) } else { byKey[key] = ev }
+            }
+        }
+    }
+    return Array(byKey.values)
+}
+
+/// ccusage-style 5 h block: starts at the first event (floored to the UTC hour), ends 5 h later;
+/// a new block starts when an event is at/after the end or ≥5 h after the previous event. Nil when no block is active.
+func activeBlock(_ events: [Ev], now: Date) -> (start: Date, end: Date, tokens: Int)? {
+    var cur: (start: Date, end: Date, last: Date, tokens: Int)?
+    for e in events.sorted(by: { $0.ts < $1.ts }) {
+        if let c = cur, e.ts < c.end, e.ts.timeIntervalSince(c.last) < fiveHours {
+            cur = (c.start, c.end, e.ts, c.tokens + e.tokens)
+        } else {
+            let s = Date(timeIntervalSince1970: (e.ts.timeIntervalSince1970 / 3600).rounded(.down) * 3600)
+            cur = (s, s.addingTimeInterval(fiveHours), e.ts, e.tokens)
+        }
+    }
+    guard let c = cur, now < c.end else { return nil }
+    return (c.start, c.end, c.tokens)
+}
+
+/// Snapshot written by scripts/claude-statusline-tee.sh.
+struct Tee { var five: Lim?; var week: Lim?; var writtenAt: Date }
+
+func parseTee(_ data: Data, fallbackTime: Date) -> Tee? {
+    guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let rl = o["rate_limits"] as? [String: Any] else { return nil }
+    func lim(_ k: String) -> Lim? {
+        guard let w = rl[k] as? [String: Any], let used = (w["used_percentage"] as? NSNumber)?.doubleValue,
+              let reset = epoch(w["resets_at"]) else { return nil }
+        return Lim(used: used, resetsAt: reset)
+    }
+    let t = Tee(five: lim("five_hour"), week: lim("seven_day"), writtenAt: epoch(o["written_at"]) ?? fallbackTime)
+    return t.five == nil && t.week == nil ? nil : t
+}
+
+func teeURL(home: URL) -> URL {
+    home.appendingPathComponent("Library/Application Support/TokensLeft/claude-rate-limits.json")
+}
+
+func claude(home: URL, env: [String: String], now: Date) -> Row {
+    var roots = (env["CLAUDE_CONFIG_DIR"] ?? "").split(separator: ",").map { URL(fileURLWithPath: $0.trimmingCharacters(in: .whitespaces)) }
+    if roots.isEmpty { roots = [home.appendingPathComponent(".claude")] }
+    let xdg = home.appendingPathComponent(".config/claude")
+    if FileManager.default.fileExists(atPath: xdg.path) && !roots.contains(xdg) { roots.append(xdg) }
+    let projects = roots.map { $0.appendingPathComponent("projects") }.filter { FileManager.default.fileExists(atPath: $0.path) }
+
+    let teeFile = teeURL(home: home)
+    let tee = (try? Data(contentsOf: teeFile)).flatMap {
+        parseTee($0, fallbackTime: (try? teeFile.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now)
+    }
+    if projects.isEmpty && tee == nil {
+        return Row(agent: "Claude Code", asOf: now, note: "no Claude Code data found in \(tilde(roots[0].appendingPathComponent("projects"), home: home))")
+    }
+    let events = claudeEvents(projects: projects, now: now)
+
+    // Exact path: statusline snapshot. Stale if its 5 h window ended and transcripts show later activity (the hook stopped running).
+    var staleTee = false
+    if let t = tee, let f = t.five, f.resetsAt <= now, events.contains(where: { $0.ts > f.resetsAt.addingTimeInterval(60) }) { staleTee = true }
+    if let t = tee, !staleTee {
+        var row = Row(agent: "Claude Code", exact: true, five: t.five.map { makeWin($0, now: now) }, week: t.week.map { makeWin($0, now: now) }, asOf: t.writtenAt)
+        if let f = t.five, f.resetsAt > now {
+            let start = f.resetsAt.addingTimeInterval(-fiveHours)
+            row.tokens = events.filter { $0.ts >= start }.reduce(0) { $0 + $1.tokens }
+        }
+        return row
+    }
+
+    // Estimate path: tokens in the estimated block, no percent.
+    var row = Row(agent: "Claude Code", asOf: now,
+                  note: staleTee ? "exact % is stale (statusline snapshot is older than your latest activity), see README" : "exact % off, see README")
+    if let b = activeBlock(events, now: now) {
+        row.five = Win(left: nil, resetsAt: b.end, idle: false)
+        row.tokens = b.tokens
+    } else {
+        row.five = Win(left: nil, resetsAt: nil, idle: true)
+    }
+    return row
+}
+
+// MARK: - All agents
+
+func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment) -> [Row] {
+    let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
+    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now)])
+}

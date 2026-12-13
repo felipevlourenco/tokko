@@ -1,0 +1,255 @@
+import XCTest
+@testable import TokensLeft
+
+// All fixtures are synthetic and written to a temp HOME. `now` is fixed so nothing depends on the clock.
+final class CollectorsTests: XCTestCase {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)   // 2027-01-15 08:00:00 UTC
+    let iso: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+    var home: URL!
+
+    override func setUpWithError() throws {
+        home = FileManager.default.temporaryDirectory.appendingPathComponent("tokensleft-test-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+    }
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: home) }
+
+    func ago(_ s: TimeInterval) -> Date { now.addingTimeInterval(-s) }
+    func write(_ lines: [String], _ rel: String, mtime: Date? = nil) throws {
+        let u = home.appendingPathComponent(rel)
+        try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try (lines.joined(separator: "\n") + "\n").write(to: u, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.modificationDate: mtime ?? now], ofItemAtPath: u.path)
+    }
+    func compute(_ env: [String: String] = [:]) -> (claude: Row, codex: Row) {
+        (claude(home: home, env: env, now: now), codex(home: home, env: env, now: now))
+    }
+
+    // MARK: Codex
+
+    /// One token_count line. `win` = [(used%, minutes, resetsAt)] placed in primary, secondary.
+    func cx(_ ts: Date, _ win: [(Double, Int, Date)], input: Int, cached: Int, output: Int, limitId: String? = "codex", plan: String = "plus") -> String {
+        let slots = zip(["primary", "secondary"], win).map { k, w in
+            "\"\(k)\":{\"used_percent\":\(w.0),\"window_minutes\":\(w.1),\"resets_at\":\(Int(w.2.timeIntervalSince1970))}"
+        }.joined(separator: ",")
+        let lid = limitId.map { "\"\($0)\"" } ?? "null"
+        return "{\"timestamp\":\"\(iso.string(from: ts))\",\"type\":\"event_msg\",\"payload\":{\"type\":\"token_count\",\"info\":{\"total_token_usage\":{\"input_tokens\":\(input),\"cached_input_tokens\":\(cached),\"output_tokens\":\(output),\"total_tokens\":\(input + output)}},\"rate_limits\":{\"limit_id\":\(lid),\"plan_type\":\"\(plan)\",\(slots)}}}"
+    }
+
+    func testCodexActivePercentAndWindows() throws {
+        let r5 = now.addingTimeInterval(2 * 3600), r7 = now.addingTimeInterval(3 * 86400)
+        try write([cx(ago(60), [(8.5, 300, r5), (4, 10080, r7)], input: 1000, cached: 400, output: 100)], ".codex/sessions/2027/01/15/rollout-a.jsonl")
+        let r = compute().codex
+        XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.five?.left, 91.5)
+        XCTAssertEqual(r.week?.left, 96)
+        XCTAssertEqual(r.worstLeft, 91.5)
+        XCTAssertEqual(r.plan, "plus")
+        XCTAssertEqual(fmtPct(91.5), "91%")   // rounds down
+    }
+
+    func testCodexIdleWhenWindowPassed() throws {
+        let past = now.addingTimeInterval(-60), r7 = now.addingTimeInterval(86400)
+        try write([cx(ago(3600), [(70, 300, past), (10, 10080, r7)], input: 1000, cached: 0, output: 100)], ".codex/sessions/2027/01/15/rollout-a.jsonl")
+        let r = compute().codex
+        XCTAssertEqual(r.five, Win(left: 100, resetsAt: past, idle: true))
+        XCTAssertEqual(r.week?.left, 90)
+        XCTAssertNil(r.tokens)
+        XCTAssertTrue(r.lines(now: now).contains { $0.hasPrefix("5h window: idle") })
+    }
+
+    func testCodexClassifiesByWindowLengthNotSlot() throws {
+        // Free-plan shape: the weekly window sits in `primary`, nothing in `secondary`.
+        try write([cx(ago(60), [(20, 10080, now.addingTimeInterval(86400))], input: 10, cached: 0, output: 5)], ".codex/sessions/2027/01/15/rollout-a.jsonl")
+        let r = compute().codex
+        XCTAssertNil(r.five)
+        XCTAssertEqual(r.week?.left, 80)
+    }
+
+    func testCodexIgnoresModelSpecificLimitsAndUsesNewestEvent() throws {
+        let r5 = now.addingTimeInterval(3600), r7 = now.addingTimeInterval(86400)
+        try write([
+            cx(ago(300), [(10, 300, r5), (10, 10080, r7)], input: 10, cached: 0, output: 1),
+            cx(ago(200), [(50, 300, r5), (50, 10080, r7)], input: 20, cached: 0, output: 2),
+            cx(ago(100), [(99, 300, r5), (99, 10080, r7)], input: 30, cached: 0, output: 3, limitId: "codex_other"),
+        ], ".codex/sessions/2027/01/15/rollout-a.jsonl")
+        XCTAssertEqual(compute().codex.five?.left, 50)
+    }
+
+    func testCodexTokenDeltasRepeatsOnceNegativeClampsAndWindowStart() throws {
+        let r5 = now.addingTimeInterval(2 * 3600)            // window start = now − 3 h
+        let w = [(10.0, 300, r5), (10.0, 10080, now.addingTimeInterval(86400))]
+        try write([
+            cx(ago(4 * 3600), w, input: 1000, cached: 0, output: 0),     // before window: baseline only (fresh 1000)
+            cx(ago(2 * 3600), w, input: 1500, cached: 400, output: 100), // fresh 1200 → +200
+            cx(ago(2 * 3600 - 1), w, input: 1500, cached: 400, output: 100), // repeat → +0
+            cx(ago(3600), w, input: 1200, cached: 0, output: 0),         // total went down → +0, new baseline 1200
+            cx(ago(1800), w, input: 1300, cached: 0, output: 50),        // 1350 → +150
+        ], ".codex/sessions/2027/01/15/rollout-a.jsonl")
+        // second file started inside the window: baseline 0
+        try write([cx(ago(600), w, input: 500, cached: 100, output: 20)], ".codex/sessions/2027/01/15/rollout-b.jsonl")   // fresh 420
+        XCTAssertEqual(compute().codex.tokens, 200 + 150 + 420)
+    }
+
+    func testCodexNoDataDoesNotCrash() throws {
+        XCTAssertFalse(compute().codex.exact)
+        XCTAssertNotNil(compute().codex.note)
+        try write(["not json", "{\"payload\":{\"type\":\"token_count\",\"rate_limits\":{\"primary\":\"x\"}}}"], ".codex/sessions/2027/01/15/rollout-a.jsonl")
+        let r = compute().codex
+        XCTAssertFalse(r.exact)
+        XCTAssertNil(r.worstLeft)
+    }
+
+    // MARK: Claude
+
+    func cl(_ ts: Date, id: String? = "m1", req: String? = "r1", input: Int = 0, output: Int = 0, create: Int = 0, read: Int = 0) -> String {
+        let ids = (id.map { ",\"id\":\"\($0)\"" } ?? "")
+        let rq = (req.map { ",\"requestId\":\"\($0)\"" } ?? "")
+        return "{\"type\":\"assistant\",\"timestamp\":\"\(iso.string(from: ts))\"\(rq),\"message\":{\"role\":\"assistant\"\(ids),\"usage\":{\"input_tokens\":\(input),\"output_tokens\":\(output),\"cache_creation_input_tokens\":\(create),\"cache_read_input_tokens\":\(read)}}}"
+    }
+
+    func testClaudeDedupeAndCacheReadsExcluded() throws {
+        try write([
+            cl(ago(600), id: "a", req: "x", input: 2, output: 100, create: 50, read: 90_000),
+            cl(ago(599), id: "a", req: "x", input: 2, output: 100, create: 50, read: 90_000),   // streaming repeat
+            cl(ago(300), id: "b", req: "y", input: 1, output: 10, create: 0, read: 5_000),
+            cl(ago(200), id: nil, req: nil, input: 4, output: 4, create: 0),                    // no ids: counted per line
+            "{\"type\":\"user\",\"timestamp\":\"\(iso.string(from: ago(100)))\",\"message\":{\"content\":\"usage\"}}",
+        ], ".claude/projects/p1/s1.jsonl")
+        try write([cl(ago(250), id: "a", req: "x", input: 2, output: 100, create: 50)], ".claude/projects/p1/s1/subagents/agent.jsonl")  // same message in another file
+        let r = compute().claude
+        XCTAssertEqual(r.tokens, (2 + 100 + 50) + (1 + 10) + (4 + 4))
+        XCTAssertFalse(r.exact)
+        XCTAssertNil(r.worstLeft)
+    }
+
+    func testClaudeIgnoresOldFilesAndFutureEvents() throws {
+        try write([cl(ago(30 * 3600), id: "old", req: "o", output: 999)], ".claude/projects/p/old.jsonl", mtime: ago(30 * 3600))
+        try write([cl(now.addingTimeInterval(600), id: "fut", req: "f", output: 777), cl(ago(60), id: "ok", req: "k", output: 5)], ".claude/projects/p/new.jsonl")
+        XCTAssertEqual(compute().claude.tokens, 5)
+    }
+
+    func testBlockMath() {
+        let h = { (d: Int, hr: Int, m: Int) in Date(timeIntervalSince1970: TimeInterval(d * 86400 + hr * 3600 + m * 60)) }
+        // first event 10:47 → block starts 10:00, ends 15:00
+        let e = [Ev(ts: h(20000, 10, 47), tokens: 100), Ev(ts: h(20000, 12, 0), tokens: 10), Ev(ts: h(20000, 14, 59), tokens: 1)]
+        let b = activeBlock(e, now: h(20000, 14, 59))!
+        XCTAssertEqual(b.start, h(20000, 10, 0))
+        XCTAssertEqual(b.end, h(20000, 15, 0))
+        XCTAssertEqual(b.tokens, 111)
+        XCTAssertNil(activeBlock(e, now: h(20000, 15, 0)))               // block over → inactive
+        // event exactly at the end starts a new block
+        let e2 = e + [Ev(ts: h(20000, 15, 0), tokens: 7)]
+        let b2 = activeBlock(e2, now: h(20000, 16, 0))!
+        XCTAssertEqual(b2.start, h(20000, 15, 0))
+        XCTAssertEqual(b2.tokens, 7)
+        // ≥ 5 h gap inside a long span also starts a new block
+        let e3 = [Ev(ts: h(20000, 0, 0), tokens: 1), Ev(ts: h(20000, 4, 59), tokens: 1), Ev(ts: h(20000, 9, 59), tokens: 1)]
+        XCTAssertEqual(activeBlock(e3, now: h(20000, 10, 0))?.tokens, 1)
+        XCTAssertNil(activeBlock([], now: now))
+    }
+
+    func testClaudeEstimateRowShape() throws {
+        try write([cl(ago(3600), output: 42)], ".claude/projects/p/s.jsonl")
+        let r = compute().claude
+        XCTAssertEqual(r.tokens, 42)
+        XCTAssertNil(r.five?.left)
+        XCTAssertEqual(r.five?.idle, false)
+        XCTAssertTrue(r.lines(now: now).contains { $0.hasPrefix("5h window (estimated)") })
+        XCTAssertTrue(r.note?.contains("README") == true)
+    }
+
+    // MARK: Claude tee snapshot
+
+    func tee(five: (Double, Date)?, week: (Double, Date)?, writtenAt: Date) throws {
+        var rl: [String] = []
+        if let f = five { rl.append("\"five_hour\":{\"used_percentage\":\(f.0),\"resets_at\":\(Int(f.1.timeIntervalSince1970))}") }
+        if let w = week { rl.append("\"seven_day\":{\"used_percentage\":\(w.0),\"resets_at\":\(Int(w.1.timeIntervalSince1970))}") }
+        try write(["{\"written_at\":\(Int(writtenAt.timeIntervalSince1970)),\"rate_limits\":{\(rl.joined(separator: ","))}}"],
+                  "Library/Application Support/TokensLeft/claude-rate-limits.json")
+    }
+
+    func testTeeValid() throws {
+        let r5 = now.addingTimeInterval(3600)   // window start = now − 4 h
+        try tee(five: (30, r5), week: (12, now.addingTimeInterval(86400)), writtenAt: ago(30))
+        try write([cl(ago(5 * 3600), id: "before", req: "b", output: 1000), cl(ago(3600), id: "in", req: "i", output: 25)], ".claude/projects/p/s.jsonl")
+        let r = compute().claude
+        XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.five?.left, 70)
+        XCTAssertEqual(r.week?.left, 88)
+        XCTAssertEqual(r.worstLeft, 70)
+        XCTAssertEqual(r.tokens, 25)                 // only events since window start
+        XCTAssertEqual(r.asOf, ago(30))
+    }
+
+    func testTeeExpiredIsIdle() throws {
+        try tee(five: (95, now.addingTimeInterval(-600)), week: nil, writtenAt: ago(3600))
+        try write([cl(ago(3700), output: 5)], ".claude/projects/p/s.jsonl")   // activity before the window ended
+        let r = compute().claude
+        XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.five?.idle, true)
+        XCTAssertEqual(r.five?.left, 100)
+        XCTAssertNil(r.tokens)
+    }
+
+    func testTeeStaleWhenActivityAfterWindowEnd() throws {
+        try tee(five: (95, ago(3600)), week: nil, writtenAt: ago(7200))
+        try write([cl(ago(600), output: 5)], ".claude/projects/p/s.jsonl")   // hook is not running any more
+        let r = compute().claude
+        XCTAssertFalse(r.exact)
+        XCTAssertNil(r.worstLeft)
+        XCTAssertTrue(r.note?.contains("stale") == true)
+    }
+
+    func testTeeAbsentOrGarbageFallsBackToEstimate() throws {
+        try write([cl(ago(60), output: 1)], ".claude/projects/p/s.jsonl")
+        XCTAssertFalse(compute().claude.exact)
+        try write(["{\"written_at\":1,\"rate_limits\":null}"], "Library/Application Support/TokensLeft/claude-rate-limits.json")
+        XCTAssertFalse(compute().claude.exact)
+    }
+
+    func testClaudeNoDataAtAll() {
+        let r = compute().claude
+        XCTAssertFalse(r.exact)
+        XCTAssertTrue(r.note?.contains("no Claude Code data") == true)
+    }
+
+    func testConfigDirEnv() throws {
+        try write([cl(ago(60), output: 9)], "custom/projects/p/s.jsonl")
+        let r = claude(home: home, env: ["CLAUDE_CONFIG_DIR": home.appendingPathComponent("custom").path], now: now)
+        XCTAssertEqual(r.tokens, 9)
+    }
+
+    // MARK: Title, sort, formatting
+
+    func testTitleAndSort() {
+        let a = Row(agent: "A", exact: true, five: Win(left: 60, resetsAt: nil, idle: false), week: Win(left: 20, resetsAt: nil, idle: false), asOf: now)
+        let b = Row(agent: "B", exact: true, five: Win(left: 40, resetsAt: nil, idle: false), asOf: now)
+        let c = Row(agent: "C", exact: false, five: Win(left: nil, resetsAt: nil, idle: true), asOf: now)
+        XCTAssertEqual(sortRows([c, b, a]).map(\.agent), ["A", "B", "C"])
+        XCTAssertEqual(titleText([a, b, c]), "20%")
+        XCTAssertEqual(titleText([c]), "—")
+        XCTAssertEqual(titleText([]), "—")
+    }
+
+    func testFormatting() {
+        XCTAssertEqual(fmtTokens(999), "999")
+        XCTAssertEqual(fmtTokens(1_234), "1.2k")
+        XCTAssertEqual(fmtTokens(186_000), "186k")
+        XCTAssertEqual(fmtTokens(1_240_000), "1.2M")
+        XCTAssertEqual(fmtDuration(20), "<1m")
+        XCTAssertEqual(fmtDuration(14 * 60), "14m")
+        XCTAssertEqual(fmtDuration(2 * 3600 + 14 * 60), "2h 14m")
+        XCTAssertEqual(fmtDuration(3 * 86400 + 4 * 3600), "3d 4h")
+        XCTAssertEqual(fmtDuration(-5), "<1m")
+        XCTAssertEqual(fmtPct(100), "100%")
+        XCTAssertEqual(fmtPct(0), "0%")
+        XCTAssertEqual(fmtPct(-3), "0%")
+    }
+
+    func testAsOfShownOnlyWhenOld() {
+        var r = Row(agent: "X", asOf: now.addingTimeInterval(-60))
+        XCTAssertTrue(r.lines(now: now).isEmpty)
+        r.asOf = now.addingTimeInterval(-3 * 60)
+        XCTAssertEqual(r.lines(now: now), ["as of 3m ago"])
+    }
+}
