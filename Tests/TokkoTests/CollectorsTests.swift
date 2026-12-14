@@ -208,6 +208,40 @@ final class CollectorsTests: XCTestCase {
         XCTAssertFalse(compute().claude.exact)
     }
 
+    // MARK: Claude live usage (OAuth)
+
+    func usageJSON(five: Double, week: Double, r5: Date, r7: Date) -> Data {
+        Data("{\"five_hour\":{\"utilization\":\(Int(five)),\"utilization_precise\":\(five),\"resets_at\":\"\(iso.string(from: r5))\"},\"seven_day\":{\"utilization\":\(Int(week)),\"resets_at\":\"\(iso.string(from: r7))\"}}".utf8)
+    }
+
+    func testLiveBeatsTeeAndNeedsNoTranscripts() throws {
+        let r5 = now.addingTimeInterval(3600)
+        try tee(five: (80, r5), week: (80, now.addingTimeInterval(86400)), writtenAt: ago(30))
+        let d = usageJSON(five: 9.8, week: 22, r5: r5, r7: now.addingTimeInterval(86400))
+        let r = claude(home: home, env: [:], now: now, live: { d })
+        XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.five?.left ?? 0, 90.2, accuracy: 0.001)
+        XCTAssertEqual(r.week?.left, 78)
+        XCTAssertEqual(r.asOf, now)
+    }
+
+    func testLiveFailureFallsBackToTeeThenEstimate() throws {
+        let r5 = now.addingTimeInterval(3600)
+        try tee(five: (30, r5), week: nil, writtenAt: ago(30))
+        XCTAssertEqual(claude(home: home, env: [:], now: now, live: { nil }).five?.left, 70)
+        XCTAssertEqual(claude(home: home, env: [:], now: now, live: { Data("{\"five_hour\":{\"utilization\":\"x\"}}".utf8) }).five?.left, 70)
+        try FileManager.default.removeItem(at: home.appendingPathComponent("Library"))
+        try write([cl(ago(60), output: 7)], ".claude/projects/p/s.jsonl")
+        let r = claude(home: home, env: [:], now: now, live: { nil })
+        XCTAssertFalse(r.exact)
+        XCTAssertEqual(r.tokens, 7)
+    }
+
+    func testParseClaudeUsageRejectsBadValues() {
+        XCTAssertNil(parseClaudeUsage(Data("{}".utf8)))
+        XCTAssertNil(parseClaudeUsage(Data("{\"five_hour\":{\"utilization\":150,\"resets_at\":\"2027-01-15T10:00:00Z\"}}".utf8)))
+    }
+
     func testClaudeNoDataAtAll() {
         let r = compute().claude
         XCTAssertFalse(r.exact)

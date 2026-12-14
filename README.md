@@ -25,7 +25,7 @@ The menu bar shows the **lowest `% left`** across your agents, so one glance tel
 
 | Agent | Where the numbers come from | What you get |
 |---|---|---|
-| **Claude Code** | `rate_limits` from Claude Code's statusline (one click to enable, see [below](#claude-code-exact-)), else your local transcripts | 5 h and 7 d `% left`; tokens only until enabled |
+| **Claude** | Anthropic's usage endpoint with Claude Code's login (see below), else `rate_limits` from Claude Code's statusline (one click to enable, see [below](#claude-code-exact-)), else your local transcripts | 5 h and 7 d `% left`; tokens only until enabled |
 | **Codex** | newest `rate_limits` in `~/.codex/sessions` (`$CODEX_HOME` respected) | 5 h and 7 d `% left`, works out of the box |
 | **Cursor** | Cursor's usage endpoint, using Cursor's own login | `% left` of the 7-day billing cycle |
 | **Copilot** | GitHub's Copilot endpoint, using your `gh` login | `% left` of the two tightest monthly quotas |
@@ -88,6 +88,7 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 Tokko reads local files only, with two exceptions whose quotas live on the vendor's servers:
 
 - **Cursor:** reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. If the login has expired, the card says to open Cursor once.
+- **Claude:** reads Claude Code's login from the Keychain (`Claude Code-credentials`, via `security`, so macOS may ask once) and calls `api.anthropic.com/api/oauth/usage`. Includes chat usage. No login or a failed call falls back to the statusline snapshot, then the transcript estimate.
 - **Copilot:** asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`.
 
 Tokens are never stored or logged, go only to those hosts, and are used at most every 5 minutes. Nothing is called if the agent is not installed or signed in. Both endpoints are undocumented and may change.
