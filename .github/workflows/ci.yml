@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test
+        run: swift test
+      - name: Build universal app (ad-hoc signed)
+        run: UNIVERSAL=1 scripts/build-app.sh
+      - name: Check the bundle
+        run: |
+          app=build/Tokko.app
+          plutil -p "$app/Contents/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleShortVersionString|LSUIElement'
+          lipo -archs "$app/Contents/MacOS/Tokko"
+          test -f "$app/Contents/Resources/AppIcon.icns"
+          codesign -v "$app"
