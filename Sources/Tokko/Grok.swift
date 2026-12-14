@@ -1,8 +1,8 @@
 import Foundation
 
 // Grok (xAI's Grok Build CLI). Quota lives on xAI's servers, but the CLI reports it itself: `grok usage --json`.
-// The CLI owns the login, so Tokko never reads or sends a token. Format taken from a third-party doc (CodexBar), NOT
-// verified against a real install: {"status":"ok","usedPercent":0-100,"period":"weekly","resetsAt":...,"partialFailure":null}.
+// The CLI owns the login, so Tokko never reads or sends a token. Format (checked against grok 2.0.21):
+// {"status":"ok","plan":"Free","usedPercent":0-100,"period":"weekly","resetsAt":"<ISO>","partialFailure":null}.
 // Anything that does not match exactly is "no data", never a made-up number.
 
 func parseGrokUsage(_ data: Data, now: Date) -> Row? {
@@ -16,6 +16,10 @@ func parseGrokUsage(_ data: Data, now: Date) -> Row? {
         row = Row(agent: "Grok", exact: true, week: makeWin(Lim(used: used, resetsAt: reset), now: now), asOf: now)
     } else {   // no reset time: still a real percent, shown without a reset
         row = Row(agent: "Grok", exact: true, week: Win(left: 100 - used, resetsAt: nil, idle: false), asOf: now)
+    }
+    if let plan = o["plan"] as? String {   // letters/digits only, short: CLI text is never shown as-is
+        let clean = String(plan.filter { $0.isLetter || $0.isNumber }.prefix(12))
+        row.plan = clean.isEmpty ? nil : clean
     }
     row.weekLabel = period == "weekly" ? "7d" : (period.isEmpty ? "usage" : period)
     return row
