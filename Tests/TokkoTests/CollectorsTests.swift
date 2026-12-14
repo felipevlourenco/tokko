@@ -253,3 +253,27 @@ final class CollectorsTests: XCTestCase {
         XCTAssertEqual(r.lines(now: now), ["as of 3m ago"])
     }
 }
+
+// MARK: Gemini CLI
+extension CollectorsTests {
+    func gm(_ id: String, _ ts: Date, input: Int, cached: Int, output: Int, thoughts: Int = 0) -> String {
+        #"{"id":"\#(id)","timestamp":"\#(iso.string(from: ts))","type":"gemini","model":"gemini-2.5-pro","tokens":{"input":\#(input),"output":\#(output),"cached":\#(cached),"thoughts":\#(thoughts)}}"#
+    }
+    func testGeminiAbsentWhenNeverUsed() {
+        XCTAssertNil(gemini(home: home, env: [:], now: now))
+    }
+    func testGeminiJSONAndJSONLSumLast24hOnly() throws {
+        let dir = ".gemini/tmp/abc/chats/"
+        let msgs = [gm("a", ago(600), input: 1000, cached: 400, output: 50, thoughts: 10),   // 600+50+10 = 660
+                    gm("old", ago(30 * 3600), input: 9999, cached: 0, output: 9999),         // outside 24 h
+                    #"{"id":"u","timestamp":"\#(iso.string(from: ago(500)))","type":"user"}"#]
+        try write([#"{"sessionId":"s","messages":[\#(msgs.joined(separator: ","))]}"#], dir + "session-1.json")
+        // JSONL: the same message id twice counts once
+        try write([gm("b", ago(300), input: 100, cached: 0, output: 20), gm("b", ago(300), input: 100, cached: 0, output: 20)], dir + "session-2.jsonl")
+        let r = try XCTUnwrap(gemini(home: home, env: [:], now: now))
+        XCTAssertEqual(r.tokens, 660 + 120)
+        XCTAssertFalse(r.exact)
+        XCTAssertNil(r.worstLeft)
+        XCTAssertTrue(r.note?.contains("2 requests") == true)
+    }
+}

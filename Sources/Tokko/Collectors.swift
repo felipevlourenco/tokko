@@ -134,11 +134,11 @@ func forEachJSONLine(_ url: URL, containing needle: String, _ body: ([String: An
 
 /// `*.jsonl` files under `dir` modified at or after `cutoff`, newest first. `prefix` filters on file name.
 // ponytail: walks the whole tree and stats every file; add a date-folder skip if a pass ever takes >1 s.
-func recentFiles(under dir: URL, since cutoff: Date, prefix: String = "") -> [(url: URL, mtime: Date)] {
+func recentFiles(under dir: URL, since cutoff: Date, prefix: String = "", exts: Set<String> = ["jsonl"]) -> [(url: URL, mtime: Date)] {
     let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
     guard let it = FileManager.default.enumerator(at: dir, includingPropertiesForKeys: keys) else { return [] }
     var out: [(URL, Date)] = []
-    for case let u as URL in it where u.pathExtension == "jsonl" && u.lastPathComponent.hasPrefix(prefix) {
+    for case let u as URL in it where exts.contains(u.pathExtension) && u.lastPathComponent.hasPrefix(prefix) {
         guard let v = try? u.resourceValues(forKeys: Set(keys)), v.isRegularFile == true,
               let m = v.contentModificationDate, m >= cutoff else { continue }
         out.append((u, m))
@@ -329,9 +329,40 @@ func claude(home: URL, env: [String: String], now: Date) -> Row {
     return row
 }
 
+// MARK: - Gemini CLI
+
+/// Gemini CLI saves no quota %, only per-message token counts in ~/.gemini/tmp/<project>/chats/session-*.json(l).
+/// So this row is always an estimate: tokens and requests in the last 24 h. nil when Gemini CLI was never used.
+/// Schema from third-party docs (not Google's): messages[] of {id, timestamp, type:"gemini", tokens:{input,output,cached,thoughts}}.
+/// Cached tokens are a subset of input; thoughts bill as output.
+func gemini(home: URL, env: [String: String], now: Date) -> Row? {
+    let root = home.appendingPathComponent(".gemini/tmp")
+    guard FileManager.default.fileExists(atPath: root.path) else { return nil }
+    let since = now.addingTimeInterval(-24 * 3600)
+    var seen = Set<String>(), tokens = 0, calls = 0, last: Date?
+    func add(_ m: [String: Any], _ file: String) {
+        guard m["type"] as? String == "gemini", let t = m["tokens"] as? [String: Any],
+              let ts = isoDate(m["timestamp"]), ts >= since, ts <= now else { return }
+        if let id = m["id"] as? String, !seen.insert(file + id).inserted { return }   // JSONL may repeat a message as it updates
+        tokens += max(0, int(t["input"]) - int(t["cached"])) + int(t["output"]) + int(t["thoughts"])
+        calls += 1
+        last = max(last ?? ts, ts)
+    }
+    for f in recentFiles(under: root, since: since, prefix: "session-", exts: ["json", "jsonl"]) {
+        if let data = try? Data(contentsOf: f.url), let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let msgs = o["messages"] as? [[String: Any]] {
+            msgs.forEach { add($0, f.url.path) }
+        } else {
+            forEachJSONLine(f.url, containing: "\"gemini\"") { add($0, f.url.path) }
+        }
+    }
+    return Row(agent: "Gemini CLI", tokens: tokens, asOf: last ?? now,
+               note: "last 24 h: \(calls) request\(calls == 1 ? "" : "s"). Gemini CLI saves no quota %, so no % left")
+}
+
 // MARK: - All agents
 
 func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment) -> [Row] {
     let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
-    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now)])
+    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now)].compactMap { $0 })
 }
