@@ -1,5 +1,6 @@
 import XCTest
 @testable import Tokko
+import SQLite3
 
 // All fixtures are synthetic and written to a temp HOME. `now` is fixed so nothing depends on the clock.
 final class CollectorsTests: XCTestCase {
@@ -275,5 +276,45 @@ extension CollectorsTests {
         XCTAssertFalse(r.exact)
         XCTAssertNil(r.worstLeft)
         XCTAssertTrue(r.note?.contains("2 requests") == true)
+    }
+}
+
+// MARK: Cursor
+extension CollectorsTests {
+    func jwt(exp: Date) -> String {
+        let b = Data(#"{"exp":\#(Int(exp.timeIntervalSince1970))}"#.utf8).base64EncodedString()
+            .replacingOccurrences(of: "=", with: "").replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+        return "h.\(b).s"
+    }
+    func cursorDB(token: String) throws {
+        let u = cursorDBURL(home: home)
+        try FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var h: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(u.path, &h), SQLITE_OK)
+        sqlite3_exec(h, "CREATE TABLE ItemTable (key TEXT, value BLOB); INSERT INTO ItemTable VALUES ('cursorAuth/accessToken','\(token)')", nil, nil, nil)
+        sqlite3_close(h)
+    }
+    func testCursorAbsentWhenNotInstalled() { XCTAssertNil(cursor(home: home, env: [:], now: now)) }
+    func testCursorParsesPercentAndCycleEnd() throws {
+        try cursorDB(token: jwt(exp: now.addingTimeInterval(3600)))
+        let end = Int(now.timeIntervalSince1970 * 1000) + 86_400_000
+        var sent: String?
+        let r = try XCTUnwrap(cursor(home: home, env: [:], now: now) { sent = $0; return Data(#"{"billingCycleEnd":"\#(end)","planUsage":{"totalPercentUsed":37.5}}"#.utf8) })
+        XCTAssertNotNil(sent)
+        XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.worstLeft, 62.5)
+        XCTAssertEqual(r.week?.resetsAt, Date(timeIntervalSince1970: Double(end) / 1000))
+    }
+    func testCursorExpiredTokenNeverSent() throws {
+        try cursorDB(token: jwt(exp: now.addingTimeInterval(-60)))
+        let r = try XCTUnwrap(cursor(home: home, env: [:], now: now) { _ in XCTFail("token must not be sent"); return nil })
+        XCTAssertFalse(r.exact)
+        XCTAssertTrue(r.note?.contains("expired") == true)
+    }
+    func testCursorGarbageResponseIsNoData() throws {
+        try cursorDB(token: jwt(exp: now.addingTimeInterval(3600)))
+        let r = try XCTUnwrap(cursor(home: home, env: [:], now: now) { _ in Data("{}".utf8) })
+        XCTAssertFalse(r.exact)
+        XCTAssertNil(r.worstLeft)
     }
 }

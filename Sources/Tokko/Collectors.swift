@@ -152,7 +152,7 @@ struct Lim { var used: Double; var resetsAt: Date }
 
 func codexFresh(_ u: [String: Any]) -> Int { max(0, int(u["input_tokens"]) - int(u["cached_input_tokens"])) + int(u["output_tokens"]) }
 
-private func makeWin(_ l: Lim, now: Date) -> Win {
+func makeWin(_ l: Lim, now: Date) -> Win {
     l.resetsAt <= now ? Win(left: 100, resetsAt: l.resetsAt, idle: true)
                       : Win(left: max(0, min(100, 100 - l.used)), resetsAt: l.resetsAt, idle: false)
 }
@@ -364,5 +364,5 @@ func gemini(home: URL, env: [String: String], now: Date) -> Row? {
 
 func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment) -> [Row] {
     let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
-    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now)].compactMap { $0 })
+    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now)].compactMap { $0 })
 }
