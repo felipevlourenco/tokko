@@ -51,6 +51,8 @@ If Homebrew says the tap is untrusted, run `brew trust felipevlourenco/tokko` fi
 
 Needs macOS 13 or later. The app is signed with a Developer ID and notarized by Apple. Tick **Open at login** in the popover to start it with your Mac; **Quit** is there too.
 
+**Updates:** the app checks for new versions on its own (via [Sparkle](https://sparkle-project.org)) and asks before installing; the ⬇ button in the popover checks right away. Updates are signed, and Sparkle refuses any archive that doesn't match the key built into the app. Homebrew users can also run `brew upgrade --cask tokko`.
+
 ## Claude Code: exact %
 
 Claude Code only hands its percentage to a *statusline command*, so Tokko needs a tiny script in that slot.
@@ -88,7 +90,9 @@ Tokko reads local files only, with two exceptions whose quotas live on the vendo
 - **Cursor:** reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. If the login has expired, the card says to open Cursor once.
 - **Copilot:** asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`.
 
-Tokens are never stored or logged, go only to those hosts, and are used at most every 5 minutes. Nothing is called if the agent is not installed or signed in. Both endpoints are undocumented and may change. There is no analytics, no telemetry and no account.
+Tokens are never stored or logged, go only to those hosts, and are used at most every 5 minutes. Nothing is called if the agent is not installed or signed in. Both endpoints are undocumented and may change.
+
+The third network use is the update check: Sparkle downloads `appcast.xml` from this repo's GitHub Releases about once a day. System profiling is off, so nothing about your Mac is sent. There is no analytics, no telemetry and no account.
 
 ## Known limits
 
@@ -109,7 +113,7 @@ swift run Tokko --snapshot build/popover.png    # render the popover to a PNG
 swift test                                      # unit tests, synthetic fixtures only
 ```
 
-Code: `Collectors.swift` holds the pure collectors for Claude, Codex and Gemini (`now` is injected). `Cursor.swift`, `Copilot.swift` and `Grok.swift` hold the others, `Popover.swift` and `App.swift` the UI, and `Setup.swift` the one-click Claude setup. Only `Cursor.swift` and `Copilot.swift` use the network.
+Code: `Collectors.swift` holds the pure collectors for Claude, Codex and Gemini (`now` is injected). `Cursor.swift`, `Copilot.swift` and `Grok.swift` hold the others, `Popover.swift` and `App.swift` the UI, and `Setup.swift` the one-click Claude setup. `Cursor.swift` and `Copilot.swift` use the network for quotas, and `Updates.swift` wraps Sparkle.
 
 ### Releasing
 
@@ -119,7 +123,18 @@ Code: `Collectors.swift` holds the pure collectors for Claude, Codex and Gemini 
 git checkout main && git pull && scripts/publish.sh
 ```
 
-`publish.sh` builds a universal app, signs it with a Developer ID, notarizes and staples it, tags the commit, creates the GitHub Release and updates the Homebrew cask. It needs a Developer ID certificate and a `notarytool` profile named `tokko-notary` (see `scripts/release.sh`).
+`publish.sh` builds a universal app, signs it with a Developer ID, notarizes and staples it, signs the update feed (`appcast.xml`), tags the commit, creates the GitHub Release and updates the Homebrew cask. It needs a Developer ID certificate, a `notarytool` profile named `tokko-notary` (see `scripts/release.sh`), and Sparkle's update-signing key in your login keychain.
+
+One-time setup for the update key (the private key never leaves the keychain; the public key is committed):
+
+```sh
+swift build   # fetches Sparkle's tools into .build/artifacts
+.build/artifacts/sparkle/Sparkle/bin/generate_keys                       # creates the key, prints the public key
+.build/artifacts/sparkle/Sparkle/bin/generate_keys -x ~/tokko-update-key # back it up somewhere safe, then delete the copy here
+echo "<public key>" > resources/sparkle-public-key.txt
+```
+
+Lose the private key and existing installs can no longer verify updates, so keep the backup.
 
 ## License
 

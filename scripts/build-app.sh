@@ -9,9 +9,18 @@ flags=(-c release)
 swift build "${flags[@]}"
 app=build/Tokko.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-cp "$(swift build "${flags[@]}" --show-bin-path)/Tokko" "$app/Contents/MacOS/Tokko"
+bin=$(swift build "${flags[@]}" --show-bin-path)
+cp "$bin/Tokko" "$app/Contents/MacOS/Tokko"
+ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
+# Auto-update is enabled only when resources/sparkle-public-key.txt exists (the key that signs update archives).
+sparkle_keys=""
+if [ -s resources/sparkle-public-key.txt ]; then
+  sparkle_keys="<key>SUFeedURL</key><string>https://github.com/felipevlourenco/tokko/releases/latest/download/appcast.xml</string>
+  <key>SUPublicEDKey</key><string>$(tr -d '[:space:]' < resources/sparkle-public-key.txt)</string>
+  <key>SUEnableAutomaticChecks</key><true/>"
+fi
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -26,12 +35,14 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  $sparkle_keys
 </dict></plist>
 PLIST
-if [ -n "${SIGN_IDENTITY:-}" ]; then
-  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$app"
-else
-  codesign --force --sign - "$app"
-fi
+# Sign inside-out: Sparkle's helpers, then the framework, then the app.
+sign() { if [ -n "${SIGN_IDENTITY:-}" ]; then codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$@"; else codesign --force --sign - "$@"; fi; }
+sp="$app/Contents/Frameworks/Sparkle.framework/Versions/B"
+for item in "$sp"/XPCServices/*.xpc "$sp/Autoupdate" "$sp/Updater.app"; do [ -e "$item" ] && sign "$item"; done
+sign "$app/Contents/Frameworks/Sparkle.framework"
+sign "$app"
 codesign -v "$app"
 echo "built $app"
