@@ -15,11 +15,11 @@ struct AgentEntry: Identifiable {
 
     var id: String { name }
 
-    static func roster(readings: [Row]) -> [Self] {
+    static func roster(readings: [Row], hidden: Set<String> = []) -> [Self] {
         let byName = Dictionary(readings.map { ($0.agent, $0) }, uniquingKeysWith: { first, _ in first })
         let known = Agent.allCases.map { Self(name: $0.rawValue, reading: byName[$0.rawValue]) }
         let otherNames = Set(byName.keys).subtracting(known.map(\.name)).sorted()
-        return known + otherNames.map { Self(name: $0, reading: byName[$0]) }
+        return (known + otherNames.map { Self(name: $0, reading: byName[$0]) }).filter { !hidden.contains($0.name) }
     }
 }
 
@@ -28,12 +28,13 @@ struct PopoverView: View {
     let updatedAt: Date?
     var isRefreshing = false
     var refresh: (() -> Void)? = nil
-    var checkForUpdates: (() -> Void)? = nil
+    var showUsed = false
+    var hidden: Set<String> = []
     var showQuit = true
     var scrolls = true
 
     var body: some View {
-        let agents = AgentEntry.roster(readings: rows)
+        let agents = AgentEntry.roster(readings: rows, hidden: hidden)
         VStack(spacing: 0) {
             header
                 .padding(.bottom, 10)
@@ -61,16 +62,6 @@ struct PopoverView: View {
                 .font(.system(size: 17, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
-            if let checkForUpdates {
-                Button(action: checkForUpdates) {
-                    Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 12, weight: .medium))
-                        .frame(width: 20, height: 18)
-                }
-                .buttonStyle(.bordered)
-                .accessibilityLabel("Check for updates")
-                .help("Check for updates")
-            }
             if let refresh {
                 Button(action: refresh) {
                     Image(systemName: "arrow.clockwise")
@@ -88,11 +79,17 @@ struct PopoverView: View {
 
     private func agentList(_ agents: [AgentEntry]) -> some View {
         VStack(spacing: 0) {
+            if agents.isEmpty {
+                Text("All agents are hidden. Right-click the menu bar icon, then Settings.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .padding(.vertical, 12)
+            }
             ForEach(agents) { agent in
                 if agent.id != agents.first?.id {
                     Divider().padding(.leading, 35)
                 }
-                AgentView(entry: agent, updatedAt: updatedAt)
+                AgentView(entry: agent, updatedAt: updatedAt, showUsed: showUsed)
                     .padding(.vertical, 9)
             }
         }
@@ -145,6 +142,7 @@ private struct LoginToggle: View {
 private struct AgentView: View {
     let entry: AgentEntry
     let updatedAt: Date?
+    var showUsed = false
     @State private var setupMessage: String?
 
     private var agent: Agent? { Agent(rawValue: entry.name) }
@@ -194,10 +192,10 @@ private struct AgentView: View {
                         .foregroundStyle(.red)
                         .accessibilityHidden(true)
                 }
-                Text("\(fmtPct(left)) left")
+                Text(showUsed ? "\(fmtUsed(left)) used" : "\(fmtPct(left)) left")
                     .font(.system(size: 14, weight: .semibold))
                     .monospacedDigit()
-                    .help("Lowest remaining quota across this agent’s windows")
+                    .help(showUsed ? "Highest usage across this agent’s windows" : "Lowest remaining quota across this agent’s windows")
             } else {
                 Text(status)
                     .font(.caption)
@@ -254,21 +252,23 @@ private struct AgentView: View {
                     .fill(.primary.opacity(0.12))
                     .overlay(alignment: .leading) {
                         if let left = window.left {
+                            // Colour always follows how much budget is left; the fill follows the chosen reading.
+                            let shown = showUsed ? 100 - left : left
                             Capsule()
                                 .fill(left <= 15 ? Color.red : left <= 40 ? Color.orange : Color.green)
-                                .frame(width: geometry.size.width * min(1, max(0, left / 100)))
+                                .frame(width: geometry.size.width * min(1, max(0, shown / 100)))
                         }
                     }
             }
             .frame(height: 5)
             .accessibilityHidden(true)
 
-            Text(window.left.map(fmtPct) ?? "—")
+            Text(window.left.map { showUsed ? fmtUsed($0) : fmtPct($0) } ?? "—")
                 .fontWeight(.semibold)
                 .monospacedDigit()
                 .fixedSize()
                 .frame(minWidth: 34, alignment: .trailing)
-                .accessibilityLabel(window.left.map { "\(fmtPct($0)) left" } ?? "Quota unavailable")
+                .accessibilityLabel(window.left.map { showUsed ? "\(fmtUsed($0)) used" : "\(fmtPct($0)) left" } ?? "Quota unavailable")
 
             reset(window, now: now)
                 .foregroundStyle(.secondary)

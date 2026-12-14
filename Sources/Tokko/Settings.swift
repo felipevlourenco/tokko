@@ -1,0 +1,26 @@
+import Foundation
+
+/// Every agent Tokko can track, by the name its rows carry.
+let trackableAgents = ["Claude Code", "Codex", "Gemini CLI", "Cursor", "Copilot", "Grok"]
+
+/// User preferences, kept in UserDefaults. `showUsed` flips every "% left" to "% used" (bars included).
+/// `hidden` agents are not collected at all (no log reads, no network) and not shown.
+@MainActor
+final class Settings: ObservableObject {
+    private let defaults: UserDefaults
+
+    @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed") } }
+    @Published var hidden: Set<String> { didSet { defaults.set(hidden.sorted(), forKey: "hiddenAgents") } }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        showUsed = defaults.bool(forKey: "showUsed")
+        hidden = Set(defaults.stringArray(forKey: "hiddenAgents") ?? [])
+    }
+
+    func isShown(_ agent: String) -> Bool { !hidden.contains(agent) }
+    func setShown(_ agent: String, _ on: Bool) { if on { hidden.remove(agent) } else { hidden.insert(agent) } }
+}
+
+/// Whole percent used for a window with `left` % left. Nearest, to match what Claude's own usage page shows.
+func fmtUsed(_ left: Double) -> String { "\(Int((100 - max(0, min(100, left))).rounded()))%" }
