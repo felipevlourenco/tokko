@@ -1,9 +1,10 @@
 import SwiftUI
 import AppKit
+import Combine
 
 // MARK: - Entry: normal app, or one of two CLI modes used for verification.
 //   Tokko --print                  rows as text, then exit
-//   Tokko --snapshot <file.png>    popover rendered to a PNG, then exit
+//   Tokko --snapshot <file.png> [--used]   popover rendered to a PNG, then exit
 
 @main
 enum Entry {
@@ -21,17 +22,21 @@ enum Entry {
             }
             print(String(format: "\n(%.0f ms)", Date().timeIntervalSince(t0) * 1000))
         } else if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
-            snapshot(to: args[i + 1])
+            snapshot(to: args[i + 1], used: args.contains("--used"))
         } else {
-            TokkoApp.main()
+            let app = NSApplication.shared
+            let delegate = AppDelegate()
+            app.delegate = delegate
+            app.setActivationPolicy(.accessory)
+            app.run()
         }
     }
 }
 
 @MainActor
-func snapshot(to path: String) {
+func snapshot(to path: String, used: Bool = false) {
     let now = Date()
-    let view = PopoverView(rows: collectAll(now: now), updatedAt: now, showQuit: false, scrolls: false)
+    let view = PopoverView(rows: collectAll(now: now), updatedAt: now, showUsed: used, showQuit: false, scrolls: false)
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.colorScheme, .light)
     let r = ImageRenderer(content: view)
@@ -54,50 +59,160 @@ final class Store: ObservableObject {
 
     @Published private(set) var reading: Reading?
     @Published private(set) var isRefreshing = false
+    private let settings: Settings
     private var timer: Timer?
+    private var hiddenWatch: AnyCancellable?
 
-    init() {
+    init(settings: Settings) {
+        self.settings = settings
         refresh()
         // ponytail: plain 30 s poll; add FSEvents / an offset cache only if one pass takes >1 s.
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.refresh() }
         }
+        // Hiding or un-hiding an agent changes what is collected: re-read right away.
+        hiddenWatch = settings.$hidden.dropFirst().removeDuplicates().sink { [weak self] _ in
+            Task { @MainActor in self?.refresh(force: true) }
+        }
     }
 
-    func refresh() {
-        guard !isRefreshing else { return }
+    func refresh(force: Bool = false) {
+        guard force || !isRefreshing else { return }
         isRefreshing = true
+        let hidden = settings.hidden
         let collection = Task.detached(priority: .utility) {
             let now = Date()
-            return Reading(rows: collectAll(now: now), updatedAt: now)
+            return Reading(rows: collectAll(now: now, hidden: hidden), updatedAt: now)
         }
         Task {
-            reading = await collection.value
+            let r = await collection.value
+            if hidden == settings.hidden { reading = r }   // a newer pass is in flight if it changed meanwhile
             isRefreshing = false
         }
     }
 }
 
-struct TokkoApp: App {
-    @StateObject private var store = Store()
-    private let updates = Updates()
+/// What the popover shows: reads the store and the settings, so flipping a setting redraws at once.
+struct PopoverRoot: View {
+    @ObservedObject var store: Store
+    @ObservedObject var settings: Settings
 
-    var body: some Scene {
-        MenuBarExtra {
-            PopoverView(
-                rows: store.reading?.rows ?? [],
-                updatedAt: store.reading?.updatedAt,
-                isRefreshing: store.isRefreshing,
-                refresh: store.refresh,
-                checkForUpdates: updates.map { u in { u.checkForUpdates() } }
-            )
-            .onAppear { store.refresh() }
-        } label: {
-            HStack(spacing: 3) {
-                Image(systemName: "gauge")
-                Text(titleText(store.reading?.rows ?? []))
+    var body: some View {
+        PopoverView(
+            rows: store.reading?.rows ?? [],
+            updatedAt: store.reading?.updatedAt,
+            isRefreshing: store.isRefreshing,
+            refresh: { store.refresh() },
+            showUsed: settings.showUsed,
+            hidden: settings.hidden
+        )
+    }
+}
+
+/// Menu bar item: left click toggles the popover, right click opens the Settings / About menu.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let settings = Settings()
+    private lazy var store = Store(settings: settings)
+    private let updates = Updates()
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let popover = NSPopover()
+    private var settingsWindow: NSWindow?
+    private var titleWatch: AnyCancellable?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let host = NSHostingController(rootView: PopoverRoot(store: store, settings: settings))
+        host.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = host
+        popover.behavior = .transient
+
+        if let b = item.button {
+            b.image = NSImage(systemSymbolName: "gauge", accessibilityDescription: "Tokko")
+            b.imagePosition = .imageLeading
+            b.target = self
+            b.action = #selector(clicked)
+            b.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        titleWatch = Publishers.CombineLatest(store.$reading, settings.$showUsed)
+            .receive(on: RunLoop.main)
+            .sink { [weak self] reading, used in
+                self?.item.button?.title = " " + titleText(reading?.rows ?? [], used: used)
+            }
+    }
+
+    @objc private func clicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp { showMenu() } else { togglePopover() }
+    }
+
+    private func togglePopover() {
+        guard let b = item.button else { return }
+        if popover.isShown { popover.performClose(nil); return }
+        store.refresh()
+        popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+    }
+
+    private func showMenu() {
+        popover.performClose(nil)
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "About Tokko", action: #selector(openAbout), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Tokko", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.menu = menu
+        item.button?.performClick(nil)   // shows the menu under the icon
+        item.menu = nil                  // so the next left click reaches `clicked` again
+    }
+
+    @objc private func openSettings() {
+        if settingsWindow == nil {
+            let w = NSWindow(contentViewController: NSHostingController(rootView: SettingsView(settings: settings, updates: updates)))
+            w.title = "Tokko Settings"
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.center()
+            settingsWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    @objc private func openAbout() {
+        NSApp.activate(ignoringOtherApps: true)
+        let credits = NSMutableAttributedString(string: "Usage meter for AI coding agents.\n", attributes: [.font: NSFont.systemFont(ofSize: 11)])
+        credits.append(NSAttributedString(string: "github.com/felipevlourenco/tokko", attributes: [
+            .font: NSFont.systemFont(ofSize: 11), .link: URL(string: "https://github.com/felipevlourenco/tokko")!]))
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    }
+}
+
+struct SettingsView: View {
+    @ObservedObject var settings: Settings
+    let updates: Updates?
+
+    var body: some View {
+        Form {
+            Section("Display") {
+                Toggle("Show % used instead of % left", isOn: $settings.showUsed)
+                Text(settings.showUsed ? "Example: 22% used, bars fill as you use more." : "Example: 78% left, bars drain as you use more.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Agents") {
+                ForEach(trackableAgents, id: \.self) { name in
+                    Toggle(name, isOn: Binding(get: { settings.isShown(name) }, set: { settings.setShown(name, $0) }))
+                }
+                Text("Hidden agents are not read or queried at all.").font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Updates") {
+                Button("Check for Updates…") { updates?.checkForUpdates() }
+                    .disabled(updates == nil)
+                if updates == nil {
+                    Text("Only available in the released app.").font(.caption).foregroundStyle(.secondary)
+                }
             }
         }
-        .menuBarExtraStyle(.window)
+        .formStyle(.grouped)
+        .frame(width: 380)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }

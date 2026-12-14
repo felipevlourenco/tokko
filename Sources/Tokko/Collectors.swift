@@ -89,9 +89,9 @@ func sortRows(_ rows: [Row]) -> [Row] {
     }
 }
 
-/// Menu bar text: lowest % left over all exact rows, "—" when there is none.
-func titleText(_ rows: [Row]) -> String {
-    rows.compactMap(\.worstLeft).min().map(fmtPct) ?? "—"
+/// Menu bar text: lowest % left (or, with `used`, the highest % used) over all exact rows, "—" when there is none.
+func titleText(_ rows: [Row], used: Bool = false) -> String {
+    rows.compactMap(\.worstLeft).min().map { used ? fmtUsed($0) : fmtPct($0) } ?? "—"
 }
 
 // MARK: - File helpers
@@ -367,7 +367,16 @@ func gemini(home: URL, env: [String: String], now: Date) -> Row? {
 
 // MARK: - All agents
 
-func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment) -> [Row] {
+/// Agents in `hidden` are skipped entirely: no files read, no network call.
+func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment, hidden: Set<String> = []) -> [Row] {
     let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
-    return sortRows([claude(home: home, env: env, now: now, live: { claudeOAuth(now: now) }), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now), copilot(now: now), grok(home: home, now: now)].compactMap { $0 })
+    let collectors: [(String, () -> Row?)] = [
+        ("Claude Code", { claude(home: home, env: env, now: now, live: { claudeOAuth(now: now) }) }),
+        ("Codex", { codex(home: home, env: env, now: now) }),
+        ("Gemini CLI", { gemini(home: home, env: env, now: now) }),
+        ("Cursor", { cursor(home: home, env: env, now: now) }),
+        ("Copilot", { copilot(now: now) }),
+        ("Grok", { grok(home: home, now: now) }),
+    ]
+    return sortRows(collectors.filter { !hidden.contains($0.0) }.compactMap { $0.1() })
 }
