@@ -1,4 +1,4 @@
-// Renders resources/AppIcon.icns: white SF Symbol "gauge" on a rounded-square gradient (macOS icon grid).
+// Renders resources/AppIcon.icns: the landing-page "dots" mark (light green) on a dark green rounded square (macOS icon grid).
 // Run: swift scripts/make-icon.swift   (re-run only when changing the design; the .icns is committed)
 import AppKit
 
@@ -11,13 +11,16 @@ func render(_ px: Int) -> Data {
     let inset = s * 100 / 1024
     let tile = NSRect(x: inset, y: inset, width: s - 2 * inset, height: s - 2 * inset)
     let path = NSBezierPath(roundedRect: tile, xRadius: s * 185 / 1024, yRadius: s * 185 / 1024)
-    NSGradient(colors: [NSColor(red: 0.20, green: 0.78, blue: 0.62, alpha: 1), NSColor(red: 0.05, green: 0.36, blue: 0.45, alpha: 1)])!
+    NSGradient(colors: [NSColor(red: 0.086, green: 0.165, blue: 0.090, alpha: 1), NSColor(red: 0.059, green: 0.122, blue: 0.063, alpha: 1)])!
         .draw(in: path, angle: -60)
-    let cfg = NSImage.SymbolConfiguration(pointSize: s * 0.46, weight: .semibold)
-        .applying(.init(paletteColors: [.white]))
-    let sym = NSImage(systemSymbolName: "gauge", accessibilityDescription: nil)!.withSymbolConfiguration(cfg)!
-    let g = NSRect(x: (s - sym.size.width) / 2, y: (s - sym.size.height) / 2, width: sym.size.width, height: sym.size.height)
-    sym.draw(in: g)
+    // Mark geometry is the landing page's 24x24 "dots" SVG, scaled to ~52% of the canvas and centred.
+    let u = s * 0.52 / 20, o = (s - 20 * u) / 2 - 2 * u   // artwork spans 2...22 in both axes
+    func p(_ v: CGFloat) -> CGFloat { o + v * u }
+    NSColor(red: 0.776, green: 0.945, blue: 0.616, alpha: 1).setFill()   // #c6f19d
+    for (cx, cy) in [(6.5, 6.5), (17.5, 6.5), (6.5, 17.5)] as [(CGFloat, CGFloat)] {
+        NSBezierPath(ovalIn: NSRect(x: p(cx - 4.5), y: p(24 - cy - 4.5), width: 9 * u, height: 9 * u)).fill()
+    }
+    NSBezierPath(roundedRect: NSRect(x: p(13), y: p(24 - 22), width: 9 * u, height: 9 * u), xRadius: 1.5 * u, yRadius: 1.5 * u).fill()
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
