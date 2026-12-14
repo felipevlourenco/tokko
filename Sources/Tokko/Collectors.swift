@@ -286,7 +286,7 @@ func parseTee(_ data: Data, fallbackTime: Date) -> Tee? {
 }
 
 func teeURL(home: URL) -> URL {
-    home.appendingPathComponent("Library/Application Support/TokensLeft/claude-rate-limits.json")
+    home.appendingPathComponent("Library/Application Support/Tokko/claude-rate-limits.json")
 }
 
 func claude(home: URL, env: [String: String], now: Date) -> Row {

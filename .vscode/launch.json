@@ -1,0 +1,24 @@
+{
+    "configurations": [
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tokko}",
+            "name": "Debug Tokko",
+            "target": "Tokko",
+            "configuration": "debug",
+            "preLaunchTask": "swift: Build Debug Tokko"
+        },
+        {
+            "type": "swift",
+            "request": "launch",
+            "args": [],
+            "cwd": "${workspaceFolder:tokko}",
+            "name": "Release Tokko",
+            "target": "Tokko",
+            "configuration": "release",
+            "preLaunchTask": "swift: Build Release Tokko"
+        }
+    ]
+}

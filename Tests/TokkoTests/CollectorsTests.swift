@@ -1,5 +1,5 @@
 import XCTest
-@testable import TokensLeft
+@testable import Tokko
 
 // All fixtures are synthetic and written to a temp HOME. `now` is fixed so nothing depends on the clock.
 final class CollectorsTests: XCTestCase {
@@ -8,7 +8,7 @@ final class CollectorsTests: XCTestCase {
     var home: URL!
 
     override func setUpWithError() throws {
-        home = FileManager.default.temporaryDirectory.appendingPathComponent("tokensleft-test-\(UUID().uuidString)")
+        home = FileManager.default.temporaryDirectory.appendingPathComponent("tokko-test-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
     }
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: home) }
@@ -165,7 +165,7 @@ final class CollectorsTests: XCTestCase {
         if let f = five { rl.append("\"five_hour\":{\"used_percentage\":\(f.0),\"resets_at\":\(Int(f.1.timeIntervalSince1970))}") }
         if let w = week { rl.append("\"seven_day\":{\"used_percentage\":\(w.0),\"resets_at\":\(Int(w.1.timeIntervalSince1970))}") }
         try write(["{\"written_at\":\(Int(writtenAt.timeIntervalSince1970)),\"rate_limits\":{\(rl.joined(separator: ","))}}"],
-                  "Library/Application Support/TokensLeft/claude-rate-limits.json")
+                  "Library/Application Support/Tokko/claude-rate-limits.json")
     }
 
     func testTeeValid() throws {
@@ -203,7 +203,7 @@ final class CollectorsTests: XCTestCase {
     func testTeeAbsentOrGarbageFallsBackToEstimate() throws {
         try write([cl(ago(60), output: 1)], ".claude/projects/p/s.jsonl")
         XCTAssertFalse(compute().claude.exact)
-        try write(["{\"written_at\":1,\"rate_limits\":null}"], "Library/Application Support/TokensLeft/claude-rate-limits.json")
+        try write(["{\"written_at\":1,\"rate_limits\":null}"], "Library/Application Support/Tokko/claude-rate-limits.json")
         XCTAssertFalse(compute().claude.exact)
     }
 

@@ -2,8 +2,8 @@ import SwiftUI
 import AppKit
 
 // MARK: - Entry: normal app, or one of two CLI modes used for verification.
-//   TokensLeft --print                  rows as text, then exit
-//   TokensLeft --snapshot <file.png>    popover rendered to a PNG, then exit
+//   Tokko --print                  rows as text, then exit
+//   Tokko --snapshot <file.png>    popover rendered to a PNG, then exit
 
 @main
 enum Entry {
@@ -23,7 +23,7 @@ enum Entry {
         } else if let i = args.firstIndex(of: "--snapshot"), i + 1 < args.count {
             snapshot(to: args[i + 1])
         } else {
-            TokensLeftApp.main()
+            TokkoApp.main()
         }
     }
 }
@@ -68,7 +68,7 @@ final class Store: ObservableObject {
     }
 }
 
-struct TokensLeftApp: App {
+struct TokkoApp: App {
     @StateObject private var store = Store()
 
     var body: some Scene {

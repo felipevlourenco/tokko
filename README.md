@@ -1,4 +1,4 @@
-# TokensLeft
+# Tokko
 
 macOS menu bar app. The bar shows how much budget is left in the current rate-limit window (lowest `% left` over all agents). Click it for a popover with one card per code agent (Claude Code, Codex CLI).
 
@@ -7,11 +7,11 @@ Local files only: no network, no credentials, no secrets. Needs macOS 13+ and th
 ## Try it
 
 ```sh
-scripts/build-app.sh && open build/TokensLeft.app     # menu bar item appears; click it
-swift run TokensLeft --print                          # same numbers as text, no UI
+scripts/build-app.sh && open build/Tokko.app     # menu bar item appears; click it
+swift run Tokko --print                          # same numbers as text, no UI
 ```
 
-Quit from the popover (Quit button). There is no installer and no login item; to start it at login, add `build/TokensLeft.app` to System Settings → General → Login Items yourself.
+Quit from the popover (Quit button). There is no installer and no login item; to start it at login, add `build/Tokko.app` to System Settings → General → Login Items yourself.
 
 ## What the numbers mean
 
@@ -38,7 +38,7 @@ Claude Code only hands the percentage to a *statusline command*, so the app need
    ```
    If you already have a statusline, keep it by passing its command as the arguments, e.g. `"command": "/full/path/scripts/claude-statusline-tee.sh ~/.claude/my-statusline.sh"`. It still gets the same input and its output is still what Claude Code shows. (With no existing statusline, the status line simply stays blank.)
 
-The script needs `jq` (preinstalled on macOS). It stores only `rate_limits` and a timestamp in `~/Library/Application Support/TokensLeft/claude-rate-limits.json` (mode 600), and ignores payloads without `rate_limits` (API-key use, or before the first reply) so the last good value survives. The file appears after Claude Code's next reply. Only Pro/Max plans send `rate_limits`.
+The script needs `jq` (preinstalled on macOS). It stores only `rate_limits` and a timestamp in `~/Library/Application Support/Tokko/claude-rate-limits.json` (mode 600), and ignores payloads without `rate_limits` (API-key use, or before the first reply) so the last good value survives. The file appears after Claude Code's next reply. Only Pro/Max plans send `rate_limits`.
 
 If the snapshot's 5 h window has ended and transcripts show newer activity, the app drops back to the estimate row and says the snapshot is stale (the hook is no longer running).
 
@@ -55,8 +55,8 @@ If the snapshot's 5 h window has ended and transcripts show newer activity, the 
 
 ```sh
 swift test                                    # 19 unit tests, synthetic fixtures only
-swift run TokensLeft --snapshot build/popover.png   # render the popover to a PNG
+swift run Tokko --snapshot build/popover.png   # render the popover to a PNG
 grep -rEn 'URLSession|NWConnection|Keychain|SecItem|\.env\b' Sources scripts   # must print nothing
 ```
 
-Code: `Sources/TokensLeft/Collectors.swift` (pure, `now` injected) and `App.swift` (UI and the two CLI modes).
+Code: `Sources/Tokko/Collectors.swift` (pure, `now` injected) and `App.swift` (UI and the two CLI modes).
