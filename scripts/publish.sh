@@ -1,5 +1,5 @@
 #!/bin/bash
-# Publishes the version in VERSION: signed + notarized build, git tag, GitHub Release with zip and checksum.
+# Publishes the version in VERSION: signed + notarized build, git tag, GitHub Release with zip and checksum, Homebrew cask update.
 # Flow: bump VERSION on a branch -> PR -> merge -> `git checkout main && git pull` -> scripts/publish.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,3 +24,5 @@ gh release create "$tag" "$zip" "$zip.sha256" --title "Tokko $version" --generat
   --notes "Download \`Tokko-$version.zip\`, unzip, move Tokko.app to Applications and open it. Signed with Developer ID and notarized by Apple.
 
 SHA-256: \`$sha\`"
+
+scripts/update-cask.sh "$version" "$sha"
