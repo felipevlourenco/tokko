@@ -9,7 +9,8 @@ flags=(-c release)
 swift build "${flags[@]}"
 app=build/Tokko.app
 rm -rf "$app"
-mkdir -p "$app/Contents/MacOS"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
 cp "$(swift build "${flags[@]}" --show-bin-path)/Tokko" "$app/Contents/MacOS/Tokko"
 cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -17,6 +18,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
   <key>CFBundleIdentifier</key><string>com.felipelourenco.tokko</string>
   <key>CFBundleName</key><string>Tokko</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleExecutable</key><string>Tokko</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleVersion</key><string>$version</string>
