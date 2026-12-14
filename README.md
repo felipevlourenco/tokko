@@ -30,7 +30,7 @@ The menu bar shows the **lowest `% left`** across your agents, so one glance tel
 | **Cursor** | Cursor's usage endpoint, using Cursor's own login | `% left` of the 7-day billing cycle |
 | **Copilot** | GitHub's Copilot endpoint, using your `gh` login | `% left` of the two tightest monthly quotas |
 | **Gemini CLI** | token counts in `~/.gemini/tmp` | tokens and requests in the last 24 h (Gemini saves no quota %) |
-| **Grok** | `grok usage --json` | `% left`, if the CLI is installed and signed in (*not yet checked against a real install*) |
+| **Grok** | `grok usage --json` | `% left` of the weekly window, if the CLI is installed and signed in (`grok login`) |
 
 An agent that is not installed or signed in shows as "No local data". Nothing is ever invented: unreadable data is shown as "no data", not as a made-up number.
 

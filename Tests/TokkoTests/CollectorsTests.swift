@@ -344,8 +344,9 @@ extension CollectorsTests {
 extension CollectorsTests {
     func testGrokParsesWeeklyPercent() throws {
         let reset = Int(now.timeIntervalSince1970) + 86_400
-        let r = try XCTUnwrap(grok(home: home, now: now) { Data(#"{"status":"ok","usedPercent":40,"period":"weekly","resetsAt":\#(reset),"partialFailure":null}"#.utf8) })
+        let r = try XCTUnwrap(grok(home: home, now: now) { Data(#"{"status":"ok","usedPercent":40,"period":"weekly","resetsAt":\#(reset),"partialFailure":null,"plan":"Free"}"#.utf8) })
         XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.plan, "Free")
         XCTAssertEqual(r.worstLeft, 60)
         XCTAssertEqual(r.weekLabel, "7d")
         XCTAssertEqual(r.week?.resetsAt, Date(timeIntervalSince1970: Double(reset)))
