@@ -1,0 +1,73 @@
+import Foundation
+
+// GitHub Copilot keeps quota on GitHub's servers. Like Cursor this needs the network: the app asks the `gh` CLI for the
+// user's GitHub token (`gh auth token`) and makes ONE call to api.github.com/copilot_internal/user (undocumented, may change).
+// The token is never logged or stored, and only ever sent to api.github.com. No `gh`, not signed in, or no Copilot => no card.
+
+let copilotUsageURL = URL(string: "https://api.github.com/copilot_internal/user")!
+
+/// Monthly quotas with a real limit (unlimited ones and entitlement 0 are skipped). Resets on quota_reset_date_utc.
+func parseCopilotUsage(_ data: Data, now: Date) -> Row? {
+    guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let snaps = o["quota_snapshots"] as? [String: Any],
+          let reset = (o["quota_reset_date_utc"] as? String).flatMap(isoDate) else { return nil }
+    // The row has two window slots: keep the two tightest quotas that have a real limit.
+    var wins: [(label: String, win: Win)] = []
+    for (key, label) in [("chat", "chat"), ("completions", "completions"), ("premium_interactions", "premium")] {
+        guard let q = snaps[key] as? [String: Any], q["unlimited"] as? Bool != true, q["has_quota"] as? Bool != false,
+              let left = (q["percent_remaining"] as? NSNumber)?.doubleValue else { continue }
+        wins.append((label, makeWin(Lim(used: 100 - left, resetsAt: reset), now: now)))
+    }
+    wins.sort { ($0.win.left ?? 100) < ($1.win.left ?? 100) }
+    guard let first = wins.first else { return nil }
+    var row = Row(agent: "Copilot", exact: true, five: first.win, week: wins.dropFirst().first?.win, asOf: now)
+    row.fiveLabel = first.label
+    row.weekLabel = wins.dropFirst().first?.label ?? "7d"
+    if let p = o["copilot_plan"] as? String {
+        let clean = String(p.filter { $0.isLetter || $0.isNumber }.prefix(12))
+        row.plan = clean.isEmpty ? nil : clean
+    }
+    return row
+}
+
+private let copilotLock = NSLock()
+nonisolated(unsafe) private var copilotCache: (at: Date, row: Row)?
+
+/// nil when `gh` or Copilot is not available. Cached 5 min (a failed call keeps the last good row).
+func copilot(now: Date, fetch: (() -> Data?)? = nil) -> Row? {
+    copilotLock.lock(); defer { copilotLock.unlock() }
+    if fetch == nil, let c = copilotCache, now.timeIntervalSince(c.at) < 300 { return c.row }
+    guard let data = (fetch ?? copilotFetch)(), let row = parseCopilotUsage(data, now: now) else { return copilotCache?.row }
+    if fetch == nil { copilotCache = (now, row) }
+    return row
+}
+
+func ghToken() -> String? {
+    guard let gh = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", "/usr/bin/gh"].first(where: FileManager.default.isExecutableFile) else { return nil }
+    let p = Process(), out = Pipe()
+    p.executableURL = URL(fileURLWithPath: gh)
+    p.arguments = ["auth", "token"]
+    p.standardOutput = out
+    p.standardError = FileHandle.nullDevice
+    guard (try? p.run()) != nil else { return nil }
+    let data = out.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    let t = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+    return p.terminationStatus == 0 && !t.isEmpty ? t : nil
+}
+
+func copilotFetch() -> Data? {
+    guard let token = ghToken() else { return nil }
+    var req = URLRequest(url: copilotUsageURL, timeoutInterval: 8)
+    req.setValue("token \(token)", forHTTPHeaderField: "Authorization")
+    req.setValue("application/json", forHTTPHeaderField: "Accept")
+    req.setValue("Tokko", forHTTPHeaderField: "User-Agent")
+    var out: Data?
+    let sem = DispatchSemaphore(value: 0)
+    URLSession.shared.dataTask(with: req) { d, r, _ in
+        if (r as? HTTPURLResponse)?.statusCode == 200 { out = d }
+        sem.signal()
+    }.resume()
+    _ = sem.wait(timeout: .now() + 10)
+    return out
+}

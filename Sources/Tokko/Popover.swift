@@ -202,10 +202,10 @@ private struct AgentView: View {
     private func windows(_ row: Row, now: Date) -> some View {
         Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
             if let five = row.five {
-                windowMeter(label: "5h", window: five, now: now)
+                windowMeter(label: row.fiveLabel, window: five, now: now)
             }
             if let week = row.week {
-                windowMeter(label: "7d", window: week, now: now)
+                windowMeter(label: row.weekLabel, window: week, now: now)
             }
         }
         .padding(.leading, 35)

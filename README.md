@@ -2,7 +2,7 @@
 
 macOS menu bar app. The bar shows how much budget is left in the current rate-limit window (lowest `% left` over all agents). Click it for a popover with one card per code agent (Claude Code, Codex CLI).
 
-Reads local files only, with one exception: **Cursor**. Its quota lives on Cursor's servers, so the app reads Cursor's own access token (read-only, never stored or logged, never refreshed) and makes one HTTPS call to `api2.cursor.sh` every 5 min. No call is made if Cursor is not installed. The endpoint is undocumented and may change; if the login has expired the card says to open Cursor once. Needs macOS 13+ and the Swift toolchain (Xcode).
+Reads local files only, with two exceptions, **Cursor** and **Copilot**, whose quotas live on their servers. Cursor: the app reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. Copilot: it asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`. Tokens are never stored or logged and go only to those hosts, at most every 5 min; nothing is called if the agent is not installed or signed in. The endpoint is undocumented and may change; if the login has expired the card says to open Cursor once. Needs macOS 13+ and the Swift toolchain (Xcode).
 
 ## Try it
 

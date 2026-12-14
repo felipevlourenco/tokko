@@ -318,3 +318,24 @@ extension CollectorsTests {
         XCTAssertNil(r.worstLeft)
     }
 }
+
+// MARK: Copilot
+extension CollectorsTests {
+    func testCopilotParsesQuotasAndSkipsUnlimited() throws {
+        let json = #"""
+        {"copilot_plan":"individual","quota_reset_date_utc":"2027-02-01T00:00:00.000Z","quota_snapshots":{
+         "chat":{"percent_remaining":98.8,"unlimited":false,"has_quota":true},
+         "completions":{"percent_remaining":27.9,"unlimited":false,"has_quota":true},
+         "premium_interactions":{"percent_remaining":0.0,"unlimited":false,"has_quota":false}}}
+        """#
+        let r = try XCTUnwrap(copilot(now: now) { Data(json.utf8) })
+        XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.plan, "individual")
+        XCTAssertEqual([r.fiveLabel, r.weekLabel], ["completions", "chat"])   // tightest first; premium has no quota
+        XCTAssertEqual(try XCTUnwrap(r.worstLeft), 27.9, accuracy: 0.001)
+    }
+    func testCopilotUnavailableOrGarbageIsNil() {
+        XCTAssertNil(parseCopilotUsage(Data("{}".utf8), now: now))
+        XCTAssertNil(parseCopilotUsage(Data(#"{"quota_reset_date_utc":"2027-02-01T00:00:00.000Z","quota_snapshots":{}}"#.utf8), now: now))
+    }
+}

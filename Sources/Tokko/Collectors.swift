@@ -21,6 +21,8 @@ struct Row: Equatable {
     var tokens: Int? = nil     // "fresh" tokens in the current window (cache reads excluded)
     var asOf: Date
     var note: String? = nil
+    var fiveLabel = "5h"       // display names, for agents whose windows are not 5 h / 7 d (e.g. Copilot's monthly quotas)
+    var weekLabel = "7d"
 
     /// Lowest % left over this row's windows; nil unless exact.
     var worstLeft: Double? { exact ? [five?.left, week?.left].compactMap { $0 }.min() : nil }
@@ -57,14 +59,14 @@ extension Row {
     /// Text lines shown under the headline (popover and --print share this).
     func lines(now: Date) -> [String] {
         var out: [String] = []
-        for (label, w) in [("5h", five), ("7d", week)] {
+        for (label, w) in [(fiveLabel, five), (weekLabel, week)] {
             guard let w else { continue }
             let est = w.left == nil ? " (estimated)" : ""
             if w.idle {
                 out.append("\(label) window\(est): idle" + (w.left != nil ? ", 100% left" : "") + ", new window starts with your next message")
                 continue
             }
-            let reset = w.resetsAt.map { "resets in \(fmtDuration($0.timeIntervalSince(now))) (at \(fmtClock($0, weekday: label == "7d")))" } ?? ""
+            let reset = w.resetsAt.map { "resets in \(fmtDuration($0.timeIntervalSince(now))) (at \(fmtClock($0, weekday: label != "5h")))" } ?? ""
             out.append("\(label) window\(est): " + (w.left.map { "\(fmtPct($0)) left, " } ?? "") + reset)
         }
         if let t = tokens { out.append("Fresh tokens this window: \(fmtTokens(t))") }
@@ -364,5 +366,5 @@ func gemini(home: URL, env: [String: String], now: Date) -> Row? {
 
 func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment) -> [Row] {
     let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
-    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now)].compactMap { $0 })
+    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now), copilot(now: now)].compactMap { $0 })
 }
