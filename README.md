@@ -2,9 +2,7 @@
 
 A macOS menu bar app that shows how much of your AI coding agents' rate-limit window is left. The bar shows the lowest `% left` across all agents. Click it for a popover with one card per agent: Claude Code, Codex, Cursor, Copilot, Gemini CLI and Grok.
 
-<!-- screenshot: save the popover as docs/popover.png and uncomment
-![Tokko popover](docs/popover.png)
--->
+<img src="docs/popover.png" alt="Tokko popover with one card per agent" width="384">
 
 ## Install
 
