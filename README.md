@@ -1,17 +1,37 @@
 # Tokko
 
-macOS menu bar app. The bar shows how much budget is left in the current rate-limit window (lowest `% left` over all agents). Click it for a popover with one card per code agent (Claude Code, Codex CLI).
+A macOS menu bar app that shows how much of your AI coding agents' rate-limit window is left. The bar shows the lowest `% left` across all agents. Click it for a popover with one card per agent: Claude Code, Codex, Cursor, Copilot, Gemini CLI and Grok.
 
-Reads local files only, with two exceptions, **Cursor** and **Copilot**, whose quotas live on their servers. Cursor: the app reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. Copilot: it asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`. Tokens are never stored or logged and go only to those hosts, at most every 5 min; nothing is called if the agent is not installed or signed in. The endpoint is undocumented and may change; if the login has expired the card says to open Cursor once. Needs macOS 13+ and the Swift toolchain (Xcode).
+<!-- screenshot: save the popover as docs/popover.png and uncomment
+![Tokko popover](docs/popover.png)
+-->
 
-## Try it
+## Install
+
+1. Download `Tokko-<version>.zip` from the [latest release](https://github.com/felipevlourenco/tokko/releases/latest) and unzip it.
+2. Move `Tokko.app` to Applications and open it. A gauge icon appears in the menu bar.
+3. For Claude Code's exact percentage, open the popover and click **Enable exact %** on the Claude card (details below), then send a message in a new Claude Code session.
+
+Needs macOS 13 or later. The app is signed with a Developer ID and notarized by Apple. Quit it from the popover. To start it at login, add it in System Settings → General → Login Items.
+
+## Privacy
+
+Tokko reads local files only, with two exceptions whose quotas live on the vendor's servers:
+
+- **Cursor:** reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. If the login has expired, the card says to open Cursor once.
+- **Copilot:** asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`.
+
+Tokens are never stored or logged, go only to those hosts, and are used at most every 5 minutes. Nothing is called if the agent is not installed or signed in. Both endpoints are undocumented and may change. **Grok** support is built from third-party docs and has not been checked against a real install.
+
+## Build from source
+
+Needs the Swift toolchain (Xcode).
 
 ```sh
-scripts/build-app.sh && open build/Tokko.app     # menu bar item appears; click it
+scripts/build-app.sh && open build/Tokko.app     # ad-hoc signed build, menu bar item appears
 swift run Tokko --print                          # same numbers as text, no UI
+scripts/release.sh                               # signed + notarized universal zip (needs a Developer ID certificate and notarytool profile)
 ```
-
-Quit from the popover (Quit button). There is no installer and no login item; to start it at login, add `build/Tokko.app` to System Settings → General → Login Items yourself.
 
 ## What the numbers mean
 
