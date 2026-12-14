@@ -1,7 +1,7 @@
 import Foundation
 
 // Pure data layer: reads local agent logs, returns Rows. Every function takes `now`, `home` and `env`
-// so tests can inject them. No network, no credential store, no secrets. Only numeric fields of logs are read.
+// so tests can inject them. No network or credential store here (those live in the Cursor/Copilot/Grok/ClaudeOAuth files, injected). Only numeric fields of logs are read.
 
 // MARK: - Model
 
@@ -291,7 +291,8 @@ func teeURL(home: URL) -> URL {
     home.appendingPathComponent("Library/Application Support/Tokko/claude-rate-limits.json")
 }
 
-func claude(home: URL, env: [String: String], now: Date) -> Row {
+/// `live`: raw Claude usage response (see ClaudeOAuth.swift). nil = not asked (tests), or no login. Source order: live, statusline snapshot, estimate.
+func claude(home: URL, env: [String: String], now: Date, live: (() -> Data?)? = nil) -> Row {
     var roots = (env["CLAUDE_CONFIG_DIR"] ?? "").split(separator: ",").map { URL(fileURLWithPath: $0.trimmingCharacters(in: .whitespaces)) }
     if roots.isEmpty { roots = [home.appendingPathComponent(".claude")] }
     let xdg = home.appendingPathComponent(".config/claude")
@@ -302,7 +303,8 @@ func claude(home: URL, env: [String: String], now: Date) -> Row {
     let tee = (try? Data(contentsOf: teeFile)).flatMap {
         parseTee($0, fallbackTime: (try? teeFile.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now)
     }
-    if projects.isEmpty && tee == nil {
+    let api = live?().flatMap(parseClaudeUsage)
+    if projects.isEmpty && tee == nil && api == nil {
         return Row(agent: Agent.claude.rawValue, asOf: now, note: "no Claude Code data found in \(tilde(roots[0].appendingPathComponent("projects"), home: home))")
     }
     let events = claudeEvents(projects: projects, now: now)
@@ -310,8 +312,9 @@ func claude(home: URL, env: [String: String], now: Date) -> Row {
     // Exact path: statusline snapshot. Stale if its 5 h window ended and transcripts show later activity (the hook stopped running).
     var staleTee = false
     if let t = tee, let f = t.five, f.resetsAt <= now, events.contains(where: { $0.ts > f.resetsAt.addingTimeInterval(60) }) { staleTee = true }
-    if let t = tee, !staleTee {
-        var row = Row(agent: Agent.claude.rawValue, exact: true, five: t.five.map { makeWin($0, now: now) }, week: t.week.map { makeWin($0, now: now) }, asOf: t.writtenAt)
+    let exactSrc: (five: Lim?, week: Lim?, at: Date)? = api.map { ($0.five, $0.week, now) } ?? tee.flatMap { staleTee ? nil : ($0.five, $0.week, $0.writtenAt) }
+    if let t = exactSrc {
+        var row = Row(agent: Agent.claude.rawValue, exact: true, five: t.five.map { makeWin($0, now: now) }, week: t.week.map { makeWin($0, now: now) }, asOf: t.at)
         if let f = t.five, f.resetsAt > now {
             let start = f.resetsAt.addingTimeInterval(-fiveHours)
             row.tokens = events.filter { $0.ts >= start }.reduce(0) { $0 + $1.tokens }
@@ -366,5 +369,5 @@ func gemini(home: URL, env: [String: String], now: Date) -> Row? {
 
 func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment) -> [Row] {
     let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
-    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now), copilot(now: now), grok(home: home, now: now)].compactMap { $0 })
+    return sortRows([claude(home: home, env: env, now: now, live: { claudeOAuth(now: now) }), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now), copilot(now: now), grok(home: home, now: now)].compactMap { $0 })
 }
