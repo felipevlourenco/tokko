@@ -112,6 +112,7 @@ struct PopoverView: View {
 struct CardView: View {
     let row: Row
     let now: Date
+    @State private var setup: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
@@ -130,6 +131,10 @@ struct CardView: View {
                 Text("— % left").font(.system(size: 26, weight: .semibold, design: .rounded)).foregroundStyle(.secondary)
             }
             ForEach(row.lines(now: now), id: \.self) { Text($0).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            if row.agent == "Claude Code" && !row.exact {
+                if let s = setup { Text(s).font(.caption).foregroundStyle(.secondary) }
+                else { Button("Enable exact %") { setup = enableClaudeHook() ?? "Enabled. Send a message in Claude Code (a new session, if one is open), then reopen this." } }
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
