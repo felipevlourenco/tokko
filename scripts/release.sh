@@ -1,5 +1,6 @@
 #!/bin/bash
-# Signed + notarized + stapled universal release: build/Tokko-<version>.zip (+ .sha256).
+# Signed + notarized + stapled universal release: build/Tokko-<version>.zip (+ .sha256) and build/Tokko-<version>.dmg.
+# The zip feeds Sparkle and the Homebrew cask; the dmg is the drag-to-Applications download.
 # One-time setup: xcrun notarytool store-credentials tokko-notary --apple-id <id> --team-id <team>
 # SKIP_NOTARIZE=1 builds and signs only (no upload to Apple).
 set -euo pipefail
@@ -27,4 +28,18 @@ fi
 rm -f "$zip"
 ditto -c -k --keepParent "$app" "$zip"
 (cd build && shasum -a 256 "Tokko-$version.zip" > "Tokko-$version.zip.sha256")
-echo "release ready: $zip"
+
+dmg=build/Tokko-$version.dmg
+stage=$(mktemp -d)
+cp -R "$app" "$stage/"
+ln -s /Applications "$stage/Applications"
+rm -f "$dmg"
+hdiutil create -quiet -volname Tokko -srcfolder "$stage" -format UDZO -fs HFS+ "$dmg"
+rm -rf "$stage"
+codesign --force --sign "$identity" --timestamp "$dmg"
+if [ "${SKIP_NOTARIZE:-}" != 1 ]; then
+  xcrun notarytool submit "$dmg" --keychain-profile "$profile" --wait
+  xcrun stapler staple "$dmg"
+  spctl --assess --type open --context context:primary-signature -v "$dmg"
+fi
+echo "release ready: $zip $dmg"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Publishes the version in VERSION: signed + notarized build, git tag, GitHub Release with zip and checksum, Homebrew cask update.
+# Publishes the version in VERSION: signed + notarized build, git tag, GitHub Release with zip, dmg and checksum, Homebrew cask update.
 # Flow: bump VERSION on a branch -> PR -> merge -> `git checkout main && git pull` -> scripts/publish.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -20,6 +20,7 @@ read -r -p "Publish Tokko $version from $(git rev-parse --short HEAD)? [y/N] " o
 
 scripts/release.sh
 zip=build/Tokko-$version.zip
+dmg=build/Tokko-$version.dmg
 sha=$(cut -d' ' -f1 "$zip.sha256")
 # Sparkle appcast: lists this version's zip, signed with the EdDSA key in your login keychain (made once with generate_keys).
 appcast_dir=$(mktemp -d)
@@ -31,8 +32,8 @@ rm -rf "$appcast_dir"
 
 git tag "$tag"
 git push origin "$tag"
-gh release create "$tag" "$zip" "$zip.sha256" build/appcast.xml --title "Tokko $version" --generate-notes \
-  --notes "Download \`Tokko-$version.zip\`, unzip, move Tokko.app to Applications and open it. Signed with Developer ID and notarized by Apple.
+gh release create "$tag" "$dmg" "$zip" "$zip.sha256" build/appcast.xml --title "Tokko $version" --generate-notes \
+  --notes "Download \`Tokko-$version.dmg\`, drag Tokko to Applications and open it (or use the zip). Signed with Developer ID and notarized by Apple.
 
 SHA-256: \`$sha\`"
 

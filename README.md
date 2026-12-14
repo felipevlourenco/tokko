@@ -46,8 +46,8 @@ If Homebrew says the tap is untrusted, run `brew trust felipevlourenco/tokko` fi
 
 **Download**
 
-1. Get `Tokko-<version>.zip` from the [latest release](https://github.com/felipevlourenco/tokko/releases/latest) and unzip it.
-2. Move `Tokko.app` to Applications and open it. A gauge icon appears in the menu bar.
+1. Get `Tokko-<version>.dmg` from the [latest release](https://github.com/felipevlourenco/tokko/releases/latest) (a `.zip` is there too).
+2. Open it, drag `Tokko` to Applications and open it. A gauge icon appears in the menu bar.
 
 Needs macOS 13 or later. The app is signed with a Developer ID and notarized by Apple. Tick **Open at login** in the popover to start it with your Mac; **Quit** is there too.
 
