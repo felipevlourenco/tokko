@@ -339,3 +339,22 @@ extension CollectorsTests {
         XCTAssertNil(parseCopilotUsage(Data(#"{"quota_reset_date_utc":"2027-02-01T00:00:00.000Z","quota_snapshots":{}}"#.utf8), now: now))
     }
 }
+
+// MARK: Grok
+extension CollectorsTests {
+    func testGrokParsesWeeklyPercent() throws {
+        let reset = Int(now.timeIntervalSince1970) + 86_400
+        let r = try XCTUnwrap(grok(home: home, now: now) { Data(#"{"status":"ok","usedPercent":40,"period":"weekly","resetsAt":\#(reset),"partialFailure":null}"#.utf8) })
+        XCTAssertTrue(r.exact)
+        XCTAssertEqual(r.worstLeft, 60)
+        XCTAssertEqual(r.weekLabel, "7d")
+        XCTAssertEqual(r.week?.resetsAt, Date(timeIntervalSince1970: Double(reset)))
+    }
+    func testGrokRejectsAnythingThatIsNotExactlyOk() {
+        for bad in [#"{"status":"error","usedPercent":10}"#, #"{"status":"ok","usedPercent":140}"#,
+                    #"{"status":"ok","usedPercent":10,"partialFailure":"x"}"#, #"{"status":"ok"}"#, "not json"] {
+            XCTAssertNil(parseGrokUsage(Data(bad.utf8), now: now), bad)
+        }
+    }
+    func testGrokHiddenWhenNotInstalled() { XCTAssertNil(grok(home: home, now: now)) }
+}

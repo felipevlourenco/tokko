@@ -24,6 +24,7 @@ Quit from the popover (Quit button). There is no installer and no login item; to
 | Agent | Source | Exact? |
 |---|---|---|
 | Codex | newest account-level `rate_limits` in `~/.codex/sessions/**/rollout-*.jsonl` (`$CODEX_HOME` respected) | yes, out of the box |
+| Grok | output of `grok usage --json` (the CLI keeps its own login; Tokko never reads a token). Shown only if the `grok` CLI is installed. Format taken from third-party docs, not yet checked against a real install | yes, if the CLI is signed in |
 | Claude Code | `rate_limits` from the statusline, saved by the tee script below | yes, after the 2 steps below |
 | Claude Code (without the tee) | transcripts in `~/.claude/projects` (`$CLAUDE_CONFIG_DIR` respected), 5 h blocks like `ccusage` (UTC hour floor, 10 h look-back) | estimate: tokens only |
 

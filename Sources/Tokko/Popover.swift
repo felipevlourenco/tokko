@@ -178,7 +178,6 @@ private struct AgentView: View {
         if let row = entry.reading {
             return row.tokens != nil || row.five != nil || row.week != nil ? "Usage only" : "No data"
         }
-        if agent == .grok { return "No collector" }
         return updatedAt == nil ? "Reading…" : "No local data"
     }
 

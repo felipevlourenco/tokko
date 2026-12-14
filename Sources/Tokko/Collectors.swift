@@ -366,5 +366,5 @@ func gemini(home: URL, env: [String: String], now: Date) -> Row? {
 
 func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processInfo.environment) -> [Row] {
     let home = URL(fileURLWithPath: env["HOME"] ?? NSHomeDirectory())
-    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now), copilot(now: now)].compactMap { $0 })
+    return sortRows([claude(home: home, env: env, now: now), codex(home: home, env: env, now: now), gemini(home: home, env: env, now: now), cursor(home: home, env: env, now: now), copilot(now: now), grok(home: home, now: now)].compactMap { $0 })
 }
