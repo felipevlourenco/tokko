@@ -1,0 +1,5 @@
+[
+  { "check": "row-lines", "target": "mo-mq__rail", "reason": "the dealt marquee-row moment clips its rail by design, fades at both edges and carries a pause button; the kit's own demo trips the same finding" },
+  { "check": "bleed-one-side", "target": "ul.mo-mq__track \"5-hour", "reason": "the marquee track is clipped by its overflow-hidden rail and nothing scrolls sideways; the kit's own marquee-row demo trips the same finding" },
+  { "check": "bleed-one-side", "target": "mo-mq__clone", "reason": "the marquee's looping copy sits inside the same clipped rail and is never seen outside it; the kit's own marquee-row demo trips the same finding" }
+]

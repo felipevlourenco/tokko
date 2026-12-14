@@ -1,0 +1,401 @@
+{
+ "start": "2026-12-14T10:03:16.164Z",
+ "round": 1,
+ "idle": 0,
+ "errors": 0,
+ "status": "pass",
+ "history": [
+  {
+   "at": "2026-12-14T10:39:23.172Z",
+   "mode": "manual",
+   "status": "fail",
+   "fails": 2,
+   "round": 1,
+   "reused": false,
+   "stopHookActive": false
+  },
+  {
+   "at": "2026-12-14T10:39:30.531Z",
+   "mode": "manual",
+   "status": "pass",
+   "fails": 0,
+   "round": 1,
+   "reused": true,
+   "stopHookActive": false
+  }
+ ],
+ "max": 3,
+ "marker": {
+  "page": "index.html",
+  "url": null,
+  "root": null,
+  "kind": "software",
+  "category": "macOS menu bar app for AI coding agent usage limits",
+  "primary": "Download for Mac",
+  "rounds": 3,
+  "start": "2026-12-14T10:03:16.164Z",
+  "by": "gate.mjs --start"
+ },
+ "manual": true,
+ "roundKey": "d5f9fa41eca9f24d:c271bc8f",
+ "roundFree": false,
+ "idleFree": false,
+ "blockKey": null,
+ "fp": "d5f9fa41eca9f24d",
+ "page": "index.html",
+ "found": {
+  "fails": [
+   {
+    "check": "row-lines",
+    "where": "div.wrap > div.marq > div.mo-mq > div.mo-mq__rail \"5-hour window7-day windowWeekly windowMo\"",
+    "msg": "a clipped carousel: 1 item cut at rest (SR-7)",
+    "fix": "show every item inside the container, or stack them: no sideways scroller, no half-cut carousel",
+    "widths": [
+     1440
+    ],
+    "from": "consistency",
+    "ids": [
+     "row-lines"
+    ],
+    "wheres": [
+     "div.wrap > div.marq > div.mo-mq > div.mo-mq__rail \"5-hour window7-day windowWeekly windowMo\""
+    ]
+   },
+   {
+    "check": "bleed-one-side",
+    "where": "#agents ul.mo-mq__track \"5-hour window7-day windowWeekly \"",
+    "msg": "runs from x 80 out to the right viewport edge; the left side stays at 80",
+    "fix": "bleed the visual to both edges or keep it on the .wrap lines",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "bleed-one-side"
+    ],
+    "wheres": [
+     "#agents ul.mo-mq__track \"5-hour window7-day windowWeekly \""
+    ]
+   },
+   {
+    "check": "bleed-one-side",
+    "where": "#agents ul.mo-mq__track.mo-mq__clone \"5-hour window7-day windowWeekly \"",
+    "msg": "runs from x 1629.7 out to the right viewport edge; the left side stays at 80",
+    "fix": "bleed the visual to both edges or keep it on the .wrap lines",
+    "widths": [
+     1440
+    ],
+    "from": "layout",
+    "ids": [
+     "bleed-one-side"
+    ],
+    "wheres": [
+     "#agents ul.mo-mq__track.mo-mq__clone \"5-hour window7-day windowWeekly \""
+    ]
+   }
+  ],
+  "warns": [
+   {
+    "check": "overlap-text",
+    "where": "div.wrap > div.marq > div.mo-mq > button.loop-pause.mo-mq__pause",
+    "msg": "lies over the text \"Max\" (ul.mo-mq__track:nth-of-type(1) > li:nth-of-type(9)) (inside a held section or scroll scene, whose motion --quick does not check)",
+    "fix": "move the box off the text (or the text off the box)",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.tk-ag:nth-of-type(6) > div.tk-body > p.tk-top > b:nth-of-type(1) \"Cursor\"",
+    "msg": "cut 8px at the bottom by the overflow of section#app > div.wrap > div.ui.ui-tk: a fragment run out through its panel's edge (and 1 more like it: \"14% left\")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.mo-mq > div.mo-mq__rail > ul.mo-mq__track:nth-of-type(1) > li:nth-of-type(1) \"5-hour window\"",
+    "msg": "cut 36px at the left by the overflow of div.wrap > div.marq > div.mo-mq > div.mo-mq__rail (inside a held section or scroll scene, whose motion --quick does not check)",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "div.mo-mq > div.mo-mq__rail > ul.mo-mq__track:nth-of-type(1) > li:nth-of-type(9) \"Max\"",
+    "msg": "cut 14px at the right by the overflow of div.wrap > div.marq > div.mo-mq > div.mo-mq__rail (inside a held section or scroll scene, whose motion --quick does not check)",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "p.t-stat.mo-cr > span.mo-cr__col > span.mo-cr__strip > span:nth-of-type(2) \"7\"",
+    "msg": "cut 52px at the bottom by the overflow of div.grid.stats-row > div.stat:nth-of-type(1) > p.t-stat.mo-cr > span.mo-cr__col (inside a held section or scroll scene, whose motion --quick does not check) (and 2 more like it: \"4\", \"1\")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "p.t-stat.mo-cr > span.mo-cr__col:nth-of-type(1) > span.mo-cr__strip > span:nth-of-type(2) \"4\"",
+    "msg": "cut 52px at the bottom by the overflow of div.grid.stats-row > div.stat:nth-of-type(2) > p.t-stat.mo-cr > span.mo-cr__col:nth-of-type(1) (inside a held section or scroll scene, whose motion --quick does not check) (and 1 more like it: \"1\")",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "scroll-reveal",
+    "where": "section#privacy > div.wrap > div.grid.stats-row \"6 7 8 9 0 1 2 3 4 5 6 agents it can read\"",
+    "msg": "starts an animation (1.4 s) the moment it is scrolled into view (an IntersectionObserver) on span.mo-cr__strip (inside a dealt moment's section, [data-moment]: an enter moment is expected on every kind; its still is judged under reduced motion)",
+    "fix": "show it at rest: no fade, rise or unmask when it is scrolled into view",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "header.nav.nav--centre > div.wrap.nav__bar > a.nav__logo \"Tokko\"",
+    "msg": "\"Tokko\" opens a section headed \"Usage meter for AI coding agents\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(1) > a.nav__link \"App\"",
+    "msg": "\"App\" opens a section headed \"One card per agent, one number on top.\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(3) > a.nav__link \"Privacy\"",
+    "msg": "\"Privacy\" opens a section headed \"Local files, plus 3 network calls. No account, ana\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-labels",
+    "where": "div.wrap.nav__bar > nav.nav__links > div.nav__item:nth-of-type(5) > a.nav__link \"FAQ\"",
+    "msg": "\"FAQ\" opens a section headed \"Questions\"",
+    "fix": "name each nav link after the heading of the section it opens",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "label-centre",
+    "where": "header.nav.nav--centre > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary \"Download for Mac\"",
+    "msg": "its label sits 18px off-centre (25px of room at the left, 43px at the right) (and 2 more like it: \"Download for Mac\", \"Download for Mac\")",
+    "fix": "centre the label in its button, or fill the empty side with an icon",
+    "widths": [
+     1440,
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "h2#agents-h \"Six agents, read where they already writ\"",
+    "msg": "a section heading of 16 words on 5 lines at 48px: a paragraph set in display type",
+    "fix": "cut the heading to one short line (2 to 12 words) and move the rest into the text under it",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-length",
+    "where": "section#faq \"Questions\"",
+    "msg": "2 sections over 90 words a screen outside the UI mocks (\"Questions\" 156, \"Six agents, read where t\" 116); 82 words a screen across the page (576 words in 7 screens): a tech page says it in about 80 or fewer",
+    "fix": "cut every section to its heading, one line and the product UI: the UI says the rest; no second paragraph, no list of feature sentences",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "nav-current",
+    "where": "header.nav.nav--centre",
+    "msg": "the nav stays on screen with 5 links to the page's sections, but never marks the one you are in (no link changes as the page scrolls)",
+    "fix": "mark the link of the section on screen (a colour, a weight or a line under it) as the visitor scrolls",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "loop-cycle",
+    "where": "div.grid.grid--top > div.panel.install-panel > div.stage.stage--fade-b > div.at-rise.fit",
+    "msg": "a fragment loop of 1.0 s: under the 2.5-4 s cycle, it reads as blinking",
+    "fix": "set the loop's cycle to 2.5-4 s (--m-cycle) with every keyframe on it, repeating",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "action-repeat",
+    "where": "header.nav.nav--centre > div.wrap.nav__bar > div.nav__actions > a.btn.btn--primary:nth-of-type(2) \"download for mac\"",
+    "msg": "\"download for mac\" shows 2 times on the first screen at 1440px (nav, hero): the nav's button and the hero's; nothing else on the screen may repeat it",
+    "fix": "show the action once a screen besides the nav's button: the hero's, the close's or the phone bar's, never all at once",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "container-edges",
+    "where": "div.mo-mq > div.mo-mq__rail > ul.mo-mq__track:nth-of-type(1) > li:nth-of-type(1) \"5-hour window\"",
+    "msg": "1 text block starts on a left line at x 70, -10px from the container's left: text starts on the container's left, or on one split line (x 623, 732, 841) (it is in a scroll scene: told as a WARN) (SR-6)",
+    "fix": "start the text on the container's left, or on the one split line every split shares",
+    "widths": [
+     1440
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "overlap-text",
+    "where": "div.ui-term__screen > div.ui-term__track > div.ui-term__ln.ui-term__meter > span.ui-term__count \"Downloading Tokko\"",
+    "msg": "inside div.ui.ui-panel, a box sits on the mock's own text and hides it mid-line (\"brew install --cask felipevlou\")",
+    "fix": "move the box off the text (or the text off the box)",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cut-text",
+    "where": "article.card.card--row:nth-of-type(2) > div.panel > div.ui.ui-tk:nth-of-type(1) > p.dim:nth-of-type(3) \"~/Library/Application Support/Tokko\"",
+    "msg": "shortened with an ellipsis",
+    "fix": "give the text room: no overflow clipping a line, no line past its box",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "cta",
+    "where": "section#exact \"Exact Claude Code numbers in 3 steps. To\"",
+    "msg": "a section over 1.5 screens long with no link or button in it",
+    "fix": "add the action: a button in the hero, one on every priced item, one in the closing section",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "orphan",
+    "where": "div.grid.grid--top > div.span-5 > ol.how > li:nth-of-type(2) \"2 Open it. A gauge appears in the menu b\"",
+    "msg": "its last line holds only \"bar.\"",
+    "fix": "rebalance the text (text-wrap: pretty, or a shorter line) so the last line holds more than one short word",
+    "widths": [
+     390
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "fold-cut",
+    "where": "div.wrap > div.hero-text.grid > div.span-3.start-10 > a.btn.btn--primary \"Download for Mac\"",
+    "msg": "the hero's button \"Download for Mac\" is cut by the bottom of the first screen (6px of its 56px below the fold)",
+    "fix": "size the hero so the heading ends above the fold, or starts below it",
+    "widths": [
+     320
+    ],
+    "from": "consistency"
+   },
+   {
+    "check": "copy-stat-strip",
+    "msg": "stat strip x2",
+    "fix": "a strip only of figures the brief gives (a price, hours, a count); otherwise put each number in the sentence it proves, or leave it out (references/copy-tells.md)",
+    "widths": [],
+    "from": "copy",
+    "where": "copy x2: \"6 / 3 / 0\", \"1 / 2 / 3\"",
+    "exact": false
+   }
+  ],
+  "crashed": [],
+  "seconds": {
+   "consistency": 100,
+   "layout": 3
+  }
+ },
+ "open": [],
+ "waived": [
+  {
+   "check": "row-lines",
+   "where": "div.wrap > div.marq > div.mo-mq > div.mo-mq__rail \"5-hour window7-day windowWeekly windowMo\"",
+   "msg": "a clipped carousel: 1 item cut at rest (SR-7)",
+   "fix": "show every item inside the container, or stack them: no sideways scroller, no half-cut carousel",
+   "widths": [
+    1440
+   ],
+   "from": "consistency",
+   "ids": [
+    "row-lines"
+   ],
+   "wheres": [
+    "div.wrap > div.marq > div.mo-mq > div.mo-mq__rail \"5-hour window7-day windowWeekly windowMo\""
+   ],
+   "reason": "the dealt marquee-row moment clips its rail by design, fades at both edges and carries a pause button; the kit's own demo trips the same finding"
+  },
+  {
+   "check": "bleed-one-side",
+   "where": "#agents ul.mo-mq__track \"5-hour window7-day windowWeekly \"",
+   "msg": "runs from x 80 out to the right viewport edge; the left side stays at 80",
+   "fix": "bleed the visual to both edges or keep it on the .wrap lines",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "bleed-one-side"
+   ],
+   "wheres": [
+    "#agents ul.mo-mq__track \"5-hour window7-day windowWeekly \""
+   ],
+   "reason": "the marquee track is clipped by its overflow-hidden rail and nothing scrolls sideways; the kit's own marquee-row demo trips the same finding"
+  },
+  {
+   "check": "bleed-one-side",
+   "where": "#agents ul.mo-mq__track.mo-mq__clone \"5-hour window7-day windowWeekly \"",
+   "msg": "runs from x 1629.7 out to the right viewport edge; the left side stays at 80",
+   "fix": "bleed the visual to both edges or keep it on the .wrap lines",
+   "widths": [
+    1440
+   ],
+   "from": "layout",
+   "ids": [
+    "bleed-one-side"
+   ],
+   "wheres": [
+    "#agents ul.mo-mq__track.mo-mq__clone \"5-hour window7-day windowWeekly \""
+   ],
+   "reason": "the marquee's looping copy sits inside the same clipped rail and is never seen outside it; the kit's own marquee-row demo trips the same finding"
+  }
+ ],
+ "warnCount": 24,
+ "at": "2026-12-14T10:39:30.532Z"
+}
