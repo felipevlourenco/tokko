@@ -28,6 +28,7 @@ struct PopoverView: View {
     let updatedAt: Date?
     var isRefreshing = false
     var refresh: (() -> Void)? = nil
+    var checkForUpdates: (() -> Void)? = nil
     var showQuit = true
     var scrolls = true
 
@@ -60,6 +61,16 @@ struct PopoverView: View {
                 .font(.system(size: 17, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
+            if let checkForUpdates {
+                Button(action: checkForUpdates) {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(width: 20, height: 18)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityLabel("Check for updates")
+                .help("Check for updates")
+            }
             if let refresh {
                 Button(action: refresh) {
                     Image(systemName: "arrow.clockwise")

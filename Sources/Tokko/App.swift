@@ -80,6 +80,7 @@ final class Store: ObservableObject {
 
 struct TokkoApp: App {
     @StateObject private var store = Store()
+    private let updates = Updates()
 
     var body: some Scene {
         MenuBarExtra {
@@ -87,7 +88,8 @@ struct TokkoApp: App {
                 rows: store.reading?.rows ?? [],
                 updatedAt: store.reading?.updatedAt,
                 isRefreshing: store.isRefreshing,
-                refresh: store.refresh
+                refresh: store.refresh,
+                checkForUpdates: updates.map { u in { u.checkForUpdates() } }
             )
             .onAppear { store.refresh() }
         } label: {
