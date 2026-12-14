@@ -177,7 +177,7 @@ func codexTokens(files: [(url: URL, mtime: Date)], since start: Date, now: Date)
 func codex(home: URL, env: [String: String], now: Date) -> Row {
     let base = env["CODEX_HOME"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? home.appendingPathComponent(".codex")
     let dir = base.appendingPathComponent("sessions")
-    var row = Row(agent: "Codex", asOf: now)
+    var row = Row(agent: Agent.codex.rawValue, asOf: now)
     guard FileManager.default.fileExists(atPath: dir.path) else {
         row.note = "no Codex sessions found in \(tilde(dir, home: home))"
         return row
@@ -301,7 +301,7 @@ func claude(home: URL, env: [String: String], now: Date) -> Row {
         parseTee($0, fallbackTime: (try? teeFile.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? now)
     }
     if projects.isEmpty && tee == nil {
-        return Row(agent: "Claude Code", asOf: now, note: "no Claude Code data found in \(tilde(roots[0].appendingPathComponent("projects"), home: home))")
+        return Row(agent: Agent.claude.rawValue, asOf: now, note: "no Claude Code data found in \(tilde(roots[0].appendingPathComponent("projects"), home: home))")
     }
     let events = claudeEvents(projects: projects, now: now)
 
@@ -309,7 +309,7 @@ func claude(home: URL, env: [String: String], now: Date) -> Row {
     var staleTee = false
     if let t = tee, let f = t.five, f.resetsAt <= now, events.contains(where: { $0.ts > f.resetsAt.addingTimeInterval(60) }) { staleTee = true }
     if let t = tee, !staleTee {
-        var row = Row(agent: "Claude Code", exact: true, five: t.five.map { makeWin($0, now: now) }, week: t.week.map { makeWin($0, now: now) }, asOf: t.writtenAt)
+        var row = Row(agent: Agent.claude.rawValue, exact: true, five: t.five.map { makeWin($0, now: now) }, week: t.week.map { makeWin($0, now: now) }, asOf: t.writtenAt)
         if let f = t.five, f.resetsAt > now {
             let start = f.resetsAt.addingTimeInterval(-fiveHours)
             row.tokens = events.filter { $0.ts >= start }.reduce(0) { $0 + $1.tokens }
@@ -318,7 +318,7 @@ func claude(home: URL, env: [String: String], now: Date) -> Row {
     }
 
     // Estimate path: tokens in the estimated block, no percent.
-    var row = Row(agent: "Claude Code", asOf: now,
+    var row = Row(agent: Agent.claude.rawValue, asOf: now,
                   note: staleTee ? "exact % is stale (statusline snapshot is older than your latest activity), see README" : "exact % off, see README")
     if let b = activeBlock(events, now: now) {
         row.five = Win(left: nil, resetsAt: b.end, idle: false)
@@ -356,7 +356,7 @@ func gemini(home: URL, env: [String: String], now: Date) -> Row? {
             forEachJSONLine(f.url, containing: "\"gemini\"") { add($0, f.url.path) }
         }
     }
-    return Row(agent: "Gemini CLI", tokens: tokens, asOf: last ?? now,
+    return Row(agent: Agent.gemini.rawValue, tokens: tokens, asOf: last ?? now,
                note: "last 24 h: \(calls) request\(calls == 1 ? "" : "s"). Gemini CLI saves no quota %, so no % left")
 }
 

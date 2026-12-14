@@ -1,0 +1,296 @@
+import AppKit
+import SwiftUI
+
+enum Agent: String, CaseIterable {
+    case claude = "Claude Code"
+    case codex = "Codex"
+    case grok = "Grok"
+    case gemini = "Gemini CLI"
+}
+
+struct AgentEntry: Identifiable {
+    let name: String
+    let reading: Row?
+
+    var id: String { name }
+
+    static func roster(readings: [Row]) -> [Self] {
+        let byName = Dictionary(readings.map { ($0.agent, $0) }, uniquingKeysWith: { first, _ in first })
+        let known = Agent.allCases.map { Self(name: $0.rawValue, reading: byName[$0.rawValue]) }
+        let otherNames = Set(byName.keys).subtracting(known.map(\.name)).sorted()
+        return known + otherNames.map { Self(name: $0, reading: byName[$0]) }
+    }
+}
+
+struct PopoverView: View {
+    let rows: [Row]
+    let updatedAt: Date?
+    var isRefreshing = false
+    var refresh: (() -> Void)? = nil
+    var showQuit = true
+    var scrolls = true
+
+    var body: some View {
+        let agents = AgentEntry.roster(readings: rows)
+        VStack(spacing: 0) {
+            header
+                .padding(.bottom, 10)
+            Divider()
+            if scrolls && agents.count > 4 {
+                ScrollView {
+                    agentList(agents)
+                }
+                .frame(height: 410)
+            } else {
+                agentList(agents)
+            }
+            Divider()
+            footer
+                .padding(.top, 9)
+        }
+        .padding(14)
+        .frame(width: 384)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var header: some View {
+        HStack {
+            Text("Agent usage")
+                .font(.system(size: 17, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            if let refresh {
+                Button(action: refresh) {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 12, weight: .medium))
+                        .frame(width: 20, height: 18)
+                }
+                .buttonStyle(.bordered)
+                .disabled(isRefreshing)
+                .accessibilityLabel("Refresh usage")
+                .help("Refresh usage")
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private func agentList(_ agents: [AgentEntry]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(agents) { agent in
+                if agent.id != agents.first?.id {
+                    Divider().padding(.leading, 35)
+                }
+                AgentView(entry: agent, updatedAt: updatedAt)
+                    .padding(.vertical, 9)
+            }
+        }
+        .padding(.horizontal, 2)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var footer: some View {
+        HStack {
+            Text(updateStatus)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+            Spacer()
+            if showQuit {
+                Button("Quit") { NSApplication.shared.terminate(nil) }
+                    .controlSize(.small)
+                    .keyboardShortcut("q")
+            }
+        }
+        .padding(.horizontal, 2)
+    }
+
+    private var updateStatus: String {
+        if isRefreshing || updatedAt == nil { return "Reading usage…" }
+        return updatedAt.map { "Updated " + $0.formatted(date: .omitted, time: .standard) } ?? ""
+    }
+}
+
+private struct AgentView: View {
+    let entry: AgentEntry
+    let updatedAt: Date?
+    @State private var setupMessage: String?
+
+    private var agent: Agent? { Agent(rawValue: entry.name) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            header
+            if let row = entry.reading, let updatedAt {
+                if row.five != nil || row.week != nil {
+                    windows(row, now: updatedAt)
+                }
+                if row.tokens != nil || row.exact {
+                    metadata(row, now: updatedAt)
+                }
+                if let note = row.note {
+                    Text(note)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.leading, 35)
+                }
+                if agent == .claude && !row.exact {
+                    setup
+                        .padding(.leading, 35)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            icon
+            Text(entry.name)
+                .font(.system(size: 13, weight: .semibold))
+                .accessibilityAddTraits(.isHeader)
+            if let plan = entry.reading?.plan {
+                Text(plan.capitalized)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            if let left = entry.reading?.worstLeft {
+                if left <= 15 {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .accessibilityHidden(true)
+                }
+                Text("\(fmtPct(left)) left")
+                    .font(.system(size: 14, weight: .semibold))
+                    .monospacedDigit()
+                    .help("Lowest remaining quota across this agent’s windows")
+            } else {
+                Text(status)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var status: String {
+        if let row = entry.reading {
+            return row.tokens != nil || row.five != nil || row.week != nil ? "Usage only" : "No data"
+        }
+        if agent == .grok { return "No collector" }
+        return updatedAt == nil ? "Reading…" : "No local data"
+    }
+
+    private var icon: some View {
+        let appearance: (symbol: String, tint: Color)
+        switch agent {
+        case .claude: appearance = ("asterisk", .orange)
+        case .codex: appearance = ("terminal", .teal)
+        case .grok: appearance = ("circle.slash", .purple)
+        case .gemini: appearance = ("sparkles", .blue)
+        case nil: appearance = ("chevron.left.forwardslash.chevron.right", .indigo)
+        }
+        return Image(systemName: appearance.symbol)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(appearance.tint)
+            .frame(width: 27, height: 27)
+            .background(appearance.tint.opacity(0.17), in: RoundedRectangle(cornerRadius: 7))
+            .accessibilityHidden(true)
+    }
+
+    private func windows(_ row: Row, now: Date) -> some View {
+        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+            if let five = row.five {
+                windowMeter(label: "5h", window: five, now: now)
+            }
+            if let week = row.week {
+                windowMeter(label: "7d", window: week, now: now)
+            }
+        }
+        .padding(.leading, 35)
+    }
+
+    private func windowMeter(label: String, window: Win, now: Date) -> some View {
+        GridRow {
+            Text(label)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .accessibilityLabel("\(label) window")
+
+            GeometryReader { geometry in
+                Capsule()
+                    .fill(.primary.opacity(0.12))
+                    .overlay(alignment: .leading) {
+                        if let left = window.left {
+                            Capsule()
+                                .fill(left <= 15 ? Color.red : left <= 40 ? Color.orange : Color.green)
+                                .frame(width: geometry.size.width * min(1, max(0, left / 100)))
+                        }
+                    }
+            }
+            .frame(height: 5)
+            .accessibilityHidden(true)
+
+            Text(window.left.map(fmtPct) ?? "—")
+                .fontWeight(.semibold)
+                .monospacedDigit()
+                .fixedSize()
+                .frame(minWidth: 34, alignment: .trailing)
+                .accessibilityLabel(window.left.map { "\(fmtPct($0)) left" } ?? "Quota unavailable")
+
+            reset(window, now: now)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize()
+                .frame(minWidth: 83, alignment: .trailing)
+        }
+        .font(.caption)
+    }
+
+    @ViewBuilder private func reset(_ window: Win, now: Date) -> some View {
+        if window.idle {
+            Text("Idle").help("A new window starts with your next message")
+        } else if let date = window.resetsAt {
+            let duration = fmtDuration(date.timeIntervalSince(now))
+            let prefix = window.left == nil ? "Est. reset in" : "Resets in"
+            Text("\(prefix) \(duration)").help(date.formatted(date: .abbreviated, time: .shortened))
+        } else {
+            Text("Reset unavailable")
+        }
+    }
+
+    private func metadata(_ row: Row, now: Date) -> some View {
+        HStack {
+            if let tokens = row.tokens {
+                Text("\(fmtTokens(tokens)) fresh tokens")
+                    .help("Fresh tokens exclude cache reads")
+            }
+            Spacer(minLength: 0)
+            if row.exact {
+                let age = now.timeIntervalSince(row.asOf)
+                Text(age < 60 ? "Sampled just now" : "Sampled \(fmtDuration(age)) ago")
+                    .help(row.asOf.formatted(date: .abbreviated, time: .standard))
+            }
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .padding(.leading, 35)
+    }
+
+    @ViewBuilder private var setup: some View {
+        if let setupMessage {
+            Text(setupMessage)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        } else {
+            Button("Enable exact %") {
+                setupMessage = enableClaudeHook()
+                    ?? "Enabled. Send a message in Claude Code (a new session, if one is open), then reopen this."
+            }
+            .controlSize(.small)
+        }
+    }
+}
