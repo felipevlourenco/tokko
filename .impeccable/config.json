@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/index.html"
+        ],
+        "createdAt": "2026-12-14T10:47:12.451Z",
+        "reason": "agent: false positive. The li rows get their padding from the kit's .rows rule in assets/system.css, which the static detector does not read, and the collage and panel hold absolutely placed pieces that are inset by their own offsets; confirmed in the 1440 and 390 shots. Not user confirmed."
+      }
+    ]
+  }
+}
