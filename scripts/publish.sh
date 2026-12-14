@@ -1,0 +1,26 @@
+#!/bin/bash
+# Publishes the version in VERSION: signed + notarized build, git tag, GitHub Release with zip and checksum.
+# Flow: bump VERSION on a branch -> PR -> merge -> `git checkout main && git pull` -> scripts/publish.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+version=$(tr -d '[:space:]' < VERSION)
+tag=v$version
+
+[ "$(git branch --show-current)" = main ] || { echo "not on main" >&2; exit 1; }
+[ -z "$(git status --porcelain)" ] || { echo "working tree not clean" >&2; exit 1; }
+git fetch -q origin main --tags
+[ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "main is not in sync with origin/main (pull or push first)" >&2; exit 1; }
+git rev-parse -q --verify "refs/tags/$tag" >/dev/null && { echo "$tag already exists: bump VERSION first" >&2; exit 1; }
+
+read -r -p "Publish Tokko $version from $(git rev-parse --short HEAD)? [y/N] " ok
+[ "$ok" = y ] || { echo aborted; exit 1; }
+
+scripts/release.sh
+zip=build/Tokko-$version.zip
+sha=$(cut -d' ' -f1 "$zip.sha256")
+git tag "$tag"
+git push origin "$tag"
+gh release create "$tag" "$zip" "$zip.sha256" --title "Tokko $version" --generate-notes \
+  --notes "Download \`Tokko-$version.zip\`, unzip, move Tokko.app to Applications and open it. Signed with Developer ID and notarized by Apple.
+
+SHA-256: \`$sha\`"
