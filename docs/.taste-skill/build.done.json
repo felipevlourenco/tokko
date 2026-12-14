@@ -1,0 +1,11 @@
+{
+ "page": "index.html",
+ "url": null,
+ "root": null,
+ "kind": "software",
+ "category": "macOS menu bar app for AI coding agent usage limits",
+ "primary": "Download for Mac",
+ "rounds": 3,
+ "start": "2026-12-14T10:03:16.164Z",
+ "by": "gate.mjs --start"
+}

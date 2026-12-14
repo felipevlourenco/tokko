@@ -1,0 +1,27 @@
+{
+  "palettes": [
+    "forest-pale-lime",
+    "forest-pale-lime"
+  ],
+  "types": [
+    "funnel",
+    "funnel"
+  ],
+  "dealt": [
+    "funnel",
+    "manrope",
+    "instrument"
+  ],
+  "moments": [
+    {
+      "id": "counter-rolls",
+      "at": "2026-12-14T10:03:25.000Z",
+      "seed": "6acf32b6"
+    },
+    {
+      "id": "marquee-row",
+      "at": "2026-12-14T10:03:25.000Z",
+      "seed": "6acf32b6"
+    }
+  ]
+}

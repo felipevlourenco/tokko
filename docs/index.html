@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-ground="sage" data-buttons="pill" data-motion>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tokko: usage limits for AI coding agents on your Mac</title>
+<meta name="description" content="Tokko shows the percent left in each rate-limit window of Claude Code, Codex, Cursor, Copilot, Gemini and Grok, in the macOS menu bar. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Tokko: usage limits for AI coding agents on your Mac">
+<meta property="og:description" content="The percent left in each rate-limit window of Claude Code, Codex, Cursor, Copilot, Gemini and Grok, in your menu bar.">
+<meta property="og:image" content="https://felipevlourenco.github.io/tokko/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="logo.png" type="image/png">
+<meta name="theme-color" content="#0f1f10">
+<link rel="canonical" href="https://felipevlourenco.github.io/tokko/">
+<meta name="site-kind" content="software">
+<meta name="page-type" content="software">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@400..700&family=Funnel+Sans:wght@400..600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/system.css">
+<link rel="stylesheet" href="assets/ui/cards.css">
+<link rel="stylesheet" href="assets/motion/motion.css">
+<link rel="stylesheet" href="assets/backgrounds/backgrounds.css">
+<link rel="stylesheet" href="assets/layout/layout.css">
+<link rel="stylesheet" href="assets/icons/icon.css">
+<style>
+:root {
+  --p-bg: #0f1f10; --p-surface: #162a17; --p-ink: #ffffff; --p-muted: #9aa39a;
+  --p-accent: #c6f19d; --p-accent-ink: #0f1f10; --p-action: #c6f19d; --p-action-ink: #0f1f10;
+  --p-inv-bg: #ffffff; --p-inv-surface: #ecedec; --p-inv-ink: #0f1f10; --p-inv-muted: #606c60;
+  --p-inv-accent: #0f1f10; --p-inv-accent-ink: #ffffff; --p-inv-action: #0f1f10; --p-inv-action-ink: #ffffff;
+  --font-display: "Funnel Display", system-ui, sans-serif;
+  --font-text: "Funnel Sans", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --display-weight: 400;
+  --display-tracking: -0.03em;
+  --display-tracking-xl: -0.04em;
+  --ly-scale: 0.98;
+}
+</style>
+<link rel="stylesheet" href="assets/ui/base.css">
+<link rel="stylesheet" href="assets/ui/terminal-run/fragment.css">
+<script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
+<script src="assets/backgrounds/backgrounds.js"></script>
+<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
+<link rel="modulepreload" href="assets/moments/moments.js">
+<link rel="modulepreload" href="assets/moments/lib.js">
+<link rel="modulepreload" href="assets/moments/counter-rolls/moment.js">
+<link rel="modulepreload" href="assets/moments/marquee-row/moment.js">
+<style>
+/* ---- the popover, drawn live. Everything inside is in em, so one font-size scales a whole piece ---- */
+.tk { --fx-bg: #f1f1ef; --fx-surface: #ffffff; --fx-ink: #1d1d1f; --fx-muted: #66666b; --tk-ink: #1d1d1f; --tk-mut: #66666b; --tk-line: rgb(0 0 0 / .11); --tk-track: #d6d6d9; --tk-ok: #34c759; --tk-warn: #ff9f0a; --tk-bad: #ff3b30;
+  background: #f1f1ef; color: var(--tk-ink); font: 400 13px/1.3 var(--font-text); font-variant-numeric: tabular-nums; text-align: left; }
+.tk b { font-weight: 600; }
+.tk-head { margin: 0; padding: .7em .9em .55em; font: 600 1.5em/1.1 var(--font-text); letter-spacing: -.01em; }
+.tk-ag { display: grid; grid-template-columns: 2.3em minmax(0, 1fr); column-gap: .75em; padding: .8em .9em .85em; border-top: 1px solid var(--tk-line); }
+.tk-ic { display: grid; place-items: center; width: 2.3em; height: 2.3em; border-radius: .6em; background: #fff; box-shadow: inset 0 0 0 1px var(--tk-line); }
+.tk-ic img { height: 1.35em; width: 1.35em; object-fit: contain; }
+.tk-top { display: flex; align-items: center; gap: .5em; margin: 0; min-height: 2.3em; }
+.tk-top .tk-plan, .tk-top .tk-none { color: var(--tk-mut); font-weight: 400; }
+.tk-top .tk-end { margin-left: auto; text-align: right; white-space: nowrap; }
+.tk-big { font-size: 1.3em; letter-spacing: -.01em; }
+.tk-body { grid-column: 2; min-width: 0; }
+.tk-w { display: grid; grid-template-columns: 2.1em minmax(0, 1fr) 3em auto; align-items: center; gap: .55em; margin: .35em 0 0; }
+.tk-w--c { grid-template-columns: minmax(0, 1fr) auto; margin-top: .1em; }
+.tk-w > :first-child:not(.tk-bar) { color: var(--tk-mut); }
+.tk-w > :last-child:not(.tk-bar) { color: var(--tk-mut); white-space: nowrap; }
+.tk-w > b { text-align: right; }
+.tk-bar { display: block; height: .5em; border-radius: 9em; background: var(--tk-track); position: relative; overflow: hidden; }
+.tk-bar::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--v) * 1%); border-radius: inherit; background: var(--c, var(--tk-ok)); }
+.tk-bar.is-warn { --c: var(--tk-warn); } .tk-bar.is-low { --c: var(--tk-bad); }
+.tk-big.is-warn, .tk-w b.is-warn { color: #8f5500; } .tk-big.is-low { color: #c4271c; }
+.tk-meta { display: flex; justify-content: space-between; gap: .8em; margin: .55em 0 0; color: var(--tk-mut); }
+.tk-chip { display: inline-block; padding: .05em .55em; border-radius: 9em; background: #e1e1e4; color: #4f4f54; font-weight: 500; }
+.tk-chip.is-ok { background: #d5f1dc; color: #1c6b34; }
+.tk-btn { display: inline-block; margin-top: .6em; padding: .35em .95em; border-radius: .55em; background: #fff; box-shadow: inset 0 0 0 1px rgb(0 0 0 / .2), 0 1px 1px rgb(0 0 0 / .06); font-weight: 500; }
+.tk-note { margin: .45em 0 0; color: var(--tk-mut); }
+.tk-foot { display: flex; justify-content: space-between; align-items: center; padding: .7em .9em; border-top: 1px solid var(--tk-line); color: var(--tk-mut); }
+.tk-card { border-radius: .8em; }
+.tk-card .tk-ag { border-top: 0; }
+
+/* ---- the hero's collage: three sets of live pieces (layout.js cycles them) ---- */
+.ly-collage { container-type: inline-size; border-radius: var(--r-lg); background-color: var(--ground-bg, #c9d3c0);
+  background-image:
+    radial-gradient(70% 90% at 12% 0%, color-mix(in oklab, var(--ground-surface, #e4eadc) 92%, white), transparent 70%),
+    radial-gradient(60% 80% at 100% 100%, color-mix(in oklab, var(--ground-accent, #8fa985) 34%, var(--ground-bg, #c9d3c0)), transparent 72%),
+    radial-gradient(50% 60% at 85% 10%, color-mix(in oklab, var(--ground-surface, #e4eadc) 60%, transparent), transparent 70%); }
+.ly-collage .ly-piece { left: var(--l); top: var(--t); width: var(--w); box-shadow: 0 1px 2px rgb(0 0 0 / .25), 0 22px 48px -22px rgb(0 0 0 / .6); }
+.ly-collage .tk { font-size: max(13px, 2.3cqw); }
+.ly-collage .tk.ly-piece { background: #f1f1ef; color: var(--tk-ink); }
+.ly-collage .mbar.ly-piece { background: #ecefe9; color: #1d1d1f; }
+.mbar { display: flex; align-items: center; gap: 1.2em; padding: .5em .9em; background: #ecefe9; color: #1d1d1f; border-radius: .7em; font: 500 max(13px, 2.3cqw)/1.2 var(--font-text); white-space: nowrap; }
+.mbar i { margin-left: auto; font-style: normal; color: #4c534d; }
+.mbar .is-on { display: inline-flex; align-items: center; gap: .4em; padding: .2em .55em; border-radius: .45em; background: rgb(0 0 0 / .12); }
+.mbar svg { width: 1.1em; height: 1.1em; }
+.pc-term { background: #151c15; color: #d4e2cb; padding: 1.1em 1.2em 1.4em; font: 400 max(13px, 2cqw)/1.6 var(--font-mono); }
+.pc-term .dots { display: flex; gap: .5em; margin-bottom: .9em; } .pc-term .dots i { width: .75em; height: .75em; border-radius: 50%; background: #3d4a3b; }
+.pc-term p { margin: 0; } .pc-term .dim { color: #86967f; } .pc-term .ok { color: #c6f19d; }
+
+@media (max-width: 639px) {
+  .ly-collage { min-height: 330px; }
+  .ly-collage .ly-collage__set { display: grid; align-content: start; gap: 12px; padding: 0; }
+  .ly-collage .ly-piece { position: relative; left: auto; top: auto; width: auto; }
+  .ly-collage .tk { font-size: 13px; }
+  .ly-collage .pc-hide-sm { display: none; }
+}
+
+/* ---- the app frame: a desktop with the popover open ---- */
+.desk { margin-top: var(--s-7); position: relative; overflow: hidden; border-radius: var(--r-lg); min-height: 440px; isolation: isolate;
+  background: radial-gradient(60% 80% at 15% 10%, #2f5a31 0%, transparent 70%), radial-gradient(70% 90% at 100% 100%, #244626 0%, transparent 70%), #173019;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .1); }
+.desk__bar { position: absolute; z-index: 3; inset: 0 0 auto 0; height: 32px; display: flex; align-items: center; gap: 20px; padding: 0 16px; background: rgb(8 18 9 / .55); backdrop-filter: blur(10px);
+  color: #f3f6f1; font: 500 13px/1 var(--font-text); }
+.desk__bar b { font-weight: 700; } .desk__bar .sp { margin-left: auto; }
+.desk__bar svg { width: 15px; height: 15px; display: block; }
+.desk__bar .is-on { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; margin: 0 -8px; border-radius: 6px; background: rgb(255 255 255 / .2); }
+.desk__term { position: absolute; z-index: 1; left: 4%; top: 17%; width: 50%; bottom: -8%; border-radius: 12px 12px 0 0; background: #121a12; color: #d4e2cb;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .1), 0 30px 60px -20px rgb(0 0 0 / .7); padding: 16px 20px; font: 400 14px/1.65 var(--font-mono); overflow: hidden; }
+.desk__term .dots { display: flex; gap: 8px; margin-bottom: 14px; } .desk__term .dots i { width: 12px; height: 12px; border-radius: 50%; background: #3d4a3b; }
+.desk__term p { margin: 0; white-space: nowrap; } .desk__term .dim { color: #86967f; } .desk__term .ok { color: #c6f19d; }
+.desk__pop { position: absolute; z-index: 2; right: 5%; top: 44px; width: min(384px, 90%); border-radius: 14px; overflow: hidden; font-size: 13px;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / .25), 0 30px 70px -18px rgb(0 0 0 / .75);
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 72px), transparent); mask-image: linear-gradient(#000 calc(100% - 72px), transparent); }
+@media (max-width: 639px) { .desk__bar .hide-sm { display: none; } }
+@media (max-width: 1023px) {
+  .desk { min-height: 0; height: 560px; display: grid; justify-items: center; align-items: start; padding-top: 52px; }
+  .desk__term { display: none; }
+  .desk__pop { position: relative; right: auto; top: auto; width: min(384px, calc(100% - 32px)); }
+}
+
+/* ---- the agents list ---- */
+.agents-list .rows__name { display: inline-flex; align-items: center; gap: var(--s-3); }
+.agents-list .rows__value { font-family: var(--font-mono); font-size: var(--t-small); }
+.agents-list .ic-tile { --tile: 32px; --tile-bg: #fff; }
+.agents-list .ic-tile > .ic { --ic-s: 20px; }
+
+/* ---- the steps' panels ---- */
+.steps .panel { --p-h: 336px; }
+.steps .panel .tk { position: absolute; left: var(--s-5); right: var(--s-5); top: var(--s-6); border-radius: .9em; font-size: 15px; box-shadow: 0 18px 40px -18px rgb(0 0 0 / .55); }
+.steps .panel .tk.pc-term { padding: 1.2em 1.3em; }
+.steps .panel .tk-ag { border-top: 0; }
+.steps .tk.s1b { top: 190px; } .steps .tk.s2b { top: 208px; } .steps .tk.s3b { top: 212px; }
+.steps .pc-term p, .steps .tk-top b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1279px) { #exact { --h: 2; } }
+@media (max-width: 639px) { .steps .panel { --p-h: 250px; } .steps .panel .tk { font-size: 13px; top: var(--s-5); } #exact { --h: 1; --hm: 2; } .steps .tk.s1b { top: 148px; } .steps .tk.s2b { top: 160px; } .steps .tk.s3b { top: 168px; } }
+
+/* ---- the three network uses ---- */
+.calls .rows__value { font-family: var(--font-mono); font-size: var(--t-small); }
+@media (max-width: 639px) { .calls .rows__value { grid-column: 1; grid-row: auto; text-align: left; max-width: none; } }
+.stats-row { margin: var(--s-7) 0 var(--s-6); row-gap: var(--s-6); }
+.stats-row > .stat { grid-column: auto / span 6; }
+@media (min-width: 1024px) { .stats-row > .stat { grid-column: auto / span 3; } }
+.stats-row .stat { border-top: 1px solid var(--line); padding-top: var(--s-4); display: grid; gap: var(--s-2); align-content: start; }
+.stats-row .t-stat { font-size: clamp(30px, 3.2vw, 46px); line-height: 1; }
+
+/* ---- install ---- */
+.agent-icons { list-style: none; margin: var(--s-6) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.agent-icons .ic-tile { --tile-bg: #fff; }
+.how { list-style: none; margin: var(--s-6) 0 0; padding: 0; display: grid; gap: var(--s-4); }
+.how li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+.how .step-num { margin-top: 2px; }
+.install-panel { --p-h: 440px; }
+@media (min-width: 1280px) { .install-panel { --p-h: 600px; } }
+@media (max-width: 639px) { .install-panel { --p-h: 330px; } .install-panel .ui-term__typed { white-space: normal; overflow-wrap: anywhere; } }
+code, .code { font-family: var(--font-mono); font-size: .92em; }
+.marq { margin-top: var(--s-7); }
+@media (max-width: 639px) { #agents .marq { margin-top: auto; padding-top: var(--s-7); } }
+.marq .t-label { margin-bottom: var(--s-3); color: var(--muted); }
+</style>
+</head>
+<body>
+<!-- type: software
+     deal: hero triptych, nav centre, close type, footer dark, rhythm space, buttons pill, mark dots, grounds none
+     moments: counter-rolls (#privacy), marquee-row (#agents) -->
+
+<header class="nav nav--centre">
+  <div class="wrap nav__bar">
+    <a class="skip-link" href="#top">Skip to content</a>
+    <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>Tokko</a>
+    <nav class="nav__links" aria-label="Main">
+      <div class="nav__item"><a class="nav__link" href="#app">App</a></div>
+      <div class="nav__item"><a class="nav__link" href="#agents">Agents</a></div>
+      <div class="nav__item"><a class="nav__link" href="#privacy">Privacy</a></div>
+      <div class="nav__item"><a class="nav__link" href="#install">Install</a></div>
+      <div class="nav__item"><a class="nav__link" href="#faq">FAQ</a></div>
+    </nav>
+    <div class="nav__actions">
+      <a class="nav__link" href="https://github.com/felipevlourenco/tokko">GitHub</a>
+      <a class="btn btn--primary" href="https://github.com/felipevlourenco/tokko/releases/latest">Download for Mac</a>
+    </div>
+    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero hero--triptych" data-enter aria-labelledby="hero-h">
+    <div class="wrap"><div class="hero-text grid hero__grid">
+      <div class="span-3">
+        <h1 id="hero-h">Usage meter for AI coding agents</h1>
+        <p class="hero__lead">The percent left in each rate-limit window of 6 agents, in your Mac's menu bar: Claude Code, Codex, Cursor, Copilot, Gemini and Grok. Free and open source.</p>
+      </div>
+      <div class="ly-collage span-6 start-4" role="img" aria-label="The Tokko popover in the macOS menu bar: Claude Code at 86% left, Codex at 91%, Copilot at 27% and Cursor at 14%, each with the time its window resets">
+        <div class="ly-collage__set is-on">
+          <div class="ly-piece ui ui-tk mbar pc-hide-sm" style="--l: 5%; --t: 6%; --w: 29%"><span class="is-on"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.4 11.6a6 6 0 1 1 11.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 9.6 10.7 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>14%</span><i>Mon 10:36</i></div>
+          <div class="ly-piece ui ui-tk tk tk-card" style="--l: 35%; --t: 5%; --w: 61%">
+            <p class="tk-head">Agent usage</p>
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/claude.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Claude Code</b><b class="tk-big tk-end">86% left</b></p><p class="tk-w tk-w--c"><i class="tk-bar" style="--v:86"></i><span>Resets in 4d 4h</span></p></div></div>
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/openai.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Codex</b><span class="tk-plan">Plus</span><b class="tk-big tk-end">91% left</b></p><p class="tk-w tk-w--c"><i class="tk-bar" style="--v:91"></i><span>Resets in 4d 23h</span></p></div></div>
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/github-copilot.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Copilot</b><b class="tk-big tk-end is-warn">27% left</b></p><p class="tk-w tk-w--c"><i class="tk-bar is-warn" style="--v:27"></i><span>Resets in 17d 14h</span></p></div></div>
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/cursor.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Cursor</b><b class="tk-big tk-end is-low">14% left</b></p><p class="tk-w tk-w--c"><i class="tk-bar is-low" style="--v:14"></i><span>Resets in 1d 10h</span></p></div></div>
+          </div>
+          <div class="ly-piece ui ui-tk tk tk-card pc-hide-sm" style="--l: 6%; --t: 60%; --w: 58%">
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/claude.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Claude Code</b><span class="tk-chip is-ok tk-end">exact</span></p><p class="tk-w"><span>5h</span><i class="tk-bar" style="--v:95"></i><b>95%</b><span>2h 43m</span></p><p class="tk-w"><span>7d</span><i class="tk-bar" style="--v:86"></i><b>86%</b><span>4d 4h</span></p></div></div>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece ui ui-tk tk tk-card" style="--l: 4%; --t: 6%; --w: 60%">
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/claude.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Claude Code</b><span class="tk-chip tk-end">estimate</span></p><p class="tk-meta"><span>277k fresh tokens</span></p><span class="tk-btn">Enable exact %</span></div></div>
+          </div>
+          <div class="ly-piece ui ui-tk tk tk-card" style="--l: 34%; --t: 44%; --w: 62%">
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/claude.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Claude Code</b><span class="tk-chip is-ok">exact</span><b class="tk-big tk-end">86% left</b></p><p class="tk-w"><span>5h</span><i class="tk-bar" style="--v:95"></i><b>95%</b><span>2h 43m</span></p><p class="tk-w"><span>7d</span><i class="tk-bar" style="--v:86"></i><b>86%</b><span>4d 4h</span></p><p class="tk-meta"><span>277k fresh tokens</span><span>Sampled just now</span></p></div></div>
+          </div>
+        </div>
+        <div class="ly-collage__set" aria-hidden="true">
+          <div class="ly-piece ui ui-tk tk tk-card" style="--l: 4%; --t: 5%; --w: 62%">
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/github-copilot.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Copilot</b><span class="tk-plan">Individual</span><b class="tk-big tk-end is-warn">27% left</b></p><p class="tk-w"><span>chat</span><i class="tk-bar" style="--v:98"></i><b>98%</b><span>17d 14h</span></p><p class="tk-w"><span>code</span><i class="tk-bar is-warn" style="--v:27"></i><b class="is-warn">27%</b><span>17d 14h</span></p></div></div>
+          </div>
+          <div class="ly-piece ui ui-tk tk tk-card" style="--l: 30%; --t: 36%; --w: 66%">
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/cursor.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Cursor</b><b class="tk-big tk-end is-low">14% left</b></p><p class="tk-w"><span>7d</span><i class="tk-bar is-low" style="--v:14"></i><b>14%</b><span>1d 10h</span></p><p class="tk-meta"><span></span><span>Sampled just now</span></p></div></div>
+          </div>
+          <div class="ly-piece ui ui-tk tk tk-card pc-hide-sm" style="--l: 8%; --t: 66%; --w: 56%">
+            <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/openai.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Codex</b><span class="tk-plan">Plus</span><b class="tk-big tk-end">91% left</b></p><p class="tk-w"><span>5h</span><i class="tk-bar" style="--v:100"></i><b>100%</b><span>2h 50m</span></p></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="span-3 start-10 hero__cta"><a class="btn btn--primary" href="https://github.com/felipevlourenco/tokko/releases/latest">Download for Mac</a></div>
+    </div></div>
+  </section>
+
+  <section class="section" id="app" aria-labelledby="app-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <h2 class="span-5" id="app-h">One card per agent, one number on top.</h2>
+        <p class="span-6 start-7 t-lead">The menu bar shows the lowest percent left across your agents. Click it and each agent gets a card with its windows, their reset times and when the data was last read.</p>
+      </div>
+      <div class="ui ui-tk desk fill" data-visual role="img" aria-label="A Mac desktop with a terminal open, Tokko in the menu bar at 14%, and its popover showing six agent cards">
+        <div class="desk__bar" aria-hidden="true">
+          <b></b><b>Terminal</b><span class="hide-sm">Shell</span><span class="hide-sm">Edit</span><span class="hide-sm">View</span>
+          <span class="sp"></span>
+          <span class="is-on"><svg viewBox="0 0 16 16"><path d="M2.4 11.6a6 6 0 1 1 11.2 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M8 9.6 10.7 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>14%</span>
+          <span>Mon 10:36</span>
+        </div>
+        <div class="desk__term" aria-hidden="true">
+          <div class="dots"><i></i><i></i><i></i></div>
+          <p class="dim">~/www/tokko</p>
+          <p><span class="ok">&gt;</span> add a test for the Grok parser</p>
+          <p class="dim">&bull; Read(Sources/Tokko/Grok.swift)</p>
+          <p class="dim">&bull; Update(Tests/TokkoTests/GrokTests.swift)</p>
+          <p class="dim">&nbsp;&nbsp;&#9167; Added 24 lines</p>
+          <p>&bull; Running swift test</p>
+          <p class="ok">&nbsp;&nbsp;&#9167; 34 tests passed</p>
+          <p class="dim">&nbsp;</p>
+          <p><span class="ok">&gt;</span> commit this</p>
+          <p class="dim">&bull; Bash(git add -A &amp;&amp; git commit)</p>
+          <p class="dim">&nbsp;&nbsp;&#9167; 1 file changed, 24 insertions</p>
+          <p class="dim">&nbsp;</p>
+          <p><span class="ok">&gt;</span> push it</p>
+          <p class="dim">&bull; Bash(git push)</p>
+          <p class="dim">&nbsp;&nbsp;&#9167; main -&gt; main</p>
+        </div>
+        <div class="ui ui-tk tk desk__pop" aria-hidden="true">
+          <p class="tk-head">Agent usage</p>
+          <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/claude.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Claude Code</b><b class="tk-big tk-end">86% left</b></p><p class="tk-w"><span>5h</span><i class="tk-bar" style="--v:95"></i><b>95%</b><span>Resets in 2h 43m</span></p><p class="tk-w"><span>7d</span><i class="tk-bar" style="--v:86"></i><b>86%</b><span>Resets in 4d 4h</span></p><p class="tk-meta"><span>277k fresh tokens</span><span>Sampled 1h 29m ago</span></p></div></div>
+          <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/openai.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Codex</b><span class="tk-plan">Plus</span><b class="tk-big tk-end">91% left</b></p><p class="tk-w"><span>5h</span><i class="tk-bar" style="--v:100"></i><b>100%</b><span>Resets in 2h 50m</span></p><p class="tk-w"><span>7d</span><i class="tk-bar" style="--v:91"></i><b>91%</b><span>Resets in 4d 23h</span></p><p class="tk-meta"><span>11.1k fresh tokens</span><span>Sampled 2h 9m ago</span></p></div></div>
+          <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/grok.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Grok</b><span class="tk-none tk-end">No local data</span></p></div></div>
+          <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/gemini.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Gemini CLI</b><span class="tk-none tk-end">No local data</span></p></div></div>
+          <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/github-copilot.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Copilot</b><span class="tk-plan">Individual</span><b class="tk-big tk-end is-warn">27% left</b></p><p class="tk-w"><span>code</span><i class="tk-bar is-warn" style="--v:27"></i><b>27%</b><span>Resets in 17d 14h</span></p><p class="tk-w"><span>chat</span><i class="tk-bar" style="--v:98"></i><b>98%</b><span>Resets in 17d 14h</span></p></div></div>
+          <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/cursor.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Cursor</b><b class="tk-big tk-end is-low">14% left</b></p><p class="tk-w"><span>7d</span><i class="tk-bar is-low" style="--v:14"></i><b>14%</b><span>Resets in 1d 10h</span></p></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="agents" style="--hm: 2" aria-labelledby="agents-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-5">
+          <h2 id="agents-h">Six agents, read where they already write. <span class="muted">Unreadable data shows as no data, never a guess.</span></h2>
+          <a class="link" href="https://github.com/felipevlourenco/tokko#supported-agents">See every data source</a>
+        </div>
+        <ul class="rows agents-list span-6 start-7">
+          <li><span class="rows__name"><span class="ic-tile"><img class="ic" src="assets/icons/claude.svg" alt="" width="24" height="24"></span>Claude Code</span><p>The statusline's rate limits, with one click to enable.</p><span class="rows__value">5 h, 7 d</span></li>
+          <li><span class="rows__name"><span class="ic-tile"><img class="ic ic-ink" src="assets/icons/openai.svg" alt="" width="24" height="24"></span>Codex</span><p>The newest rate limits in your session files.</p><span class="rows__value">5 h, 7 d</span></li>
+          <li><span class="rows__name"><span class="ic-tile"><img class="ic ic-ink" src="assets/icons/cursor.svg" alt="" width="24" height="24"></span>Cursor</span><p>Cursor's usage endpoint, with Cursor's own login.</p><span class="rows__value">7-day cycle</span></li>
+          <li><span class="rows__name"><span class="ic-tile"><img class="ic ic-ink" src="assets/icons/github-copilot.svg" alt="" width="24" height="24"></span>Copilot</span><p>GitHub's Copilot endpoint, with your gh login.</p><span class="rows__value">2 monthly quotas</span></li>
+          <li><span class="rows__name"><span class="ic-tile"><img class="ic" src="assets/icons/gemini.svg" alt="" width="24" height="24"></span>Gemini CLI</span><p>Token and request counts only: Gemini saves no percent.</p><span class="rows__value">Last 24 h</span></li>
+          <li><span class="rows__name"><span class="ic-tile"><img class="ic ic-ink" src="assets/icons/grok.svg" alt="" width="24" height="24"></span>Grok</span><p>The output of grok usage, if the CLI is signed in.</p><span class="rows__value">Weekly</span></li>
+        </ul>
+      </div>
+      <div class="marq">
+        <p class="t-label">Windows and plans it reads</p>
+        <div data-moment="marquee-row" data-moment-opts='{"speed": 36}'>
+          <ul class="mo-mq__track"><li>5-hour window</li><li>7-day window</li><li>Weekly window</li><li>Monthly quota</li><li>Billing cycle</li><li>Free</li><li>Plus</li><li>Pro</li><li>Max</li><li>Individual</li></ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section steps" id="exact" aria-labelledby="exact-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="exact-h">Exact Claude Code numbers in 3 steps. <span class="muted">Tokko sets up the script for you.</span></h2>
+      </div>
+      <div class="grid">
+        <article class="card card--row card--open span-4">
+          <span class="step-num">1</span>
+          <h3>The Enable exact % button on Claude Code</h3>
+          <p>Claude Code only hands its percent to a statusline command. The button sets one up and keeps yours.</p>
+          <div class="panel">
+            <div class="ui ui-tk tk tk-card" aria-hidden="true">
+              <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/claude.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Claude Code</b><span class="tk-chip tk-end">estimate</span></p><p class="tk-meta"><span>277k fresh tokens</span></p><span class="tk-btn">Enable exact %</span></div></div>
+            </div>
+            <div class="ui ui-tk tk tk-card s1b" aria-hidden="true">
+              <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/openai.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Codex</b><span class="tk-plan">Plus</span><b class="tk-big tk-end">91% left</b></p></div></div>
+            </div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">2</span>
+          <h3>One message in Claude Code</h3>
+          <p>Start a new Claude Code session and ask anything. The script stores the rate limits and a timestamp.</p>
+          <div class="panel">
+            <div class="ui ui-tk tk pc-term" aria-hidden="true">
+              <div class="dots"><i></i><i></i><i></i></div>
+              <p class="ok">&gt; hello</p>
+              <p class="dim">&bull; Hi. What are we building today?</p>
+              <p class="dim">~/Library/Application Support/Tokko</p>
+            </div>
+            <div class="ui ui-tk tk tk-card s2b" aria-hidden="true">
+              <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/json.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>claude-rate-limits.json</b><span class="tk-plan tk-end">mode 600</span></p></div></div>
+            </div>
+          </div>
+        </article>
+        <article class="card card--row card--open span-4">
+          <span class="step-num">3</span>
+          <h3>The exact numbers on Claude Code</h3>
+          <p>Within 30 seconds the card switches from estimate to exact, with both windows and their resets.</p>
+          <div class="panel">
+            <div class="ui ui-tk tk tk-card" aria-hidden="true">
+              <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/claude.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Claude Code</b><span class="tk-chip is-ok">exact</span><b class="tk-big tk-end">86% left</b></p><p class="tk-w"><span>5h</span><i class="tk-bar" style="--v:95"></i><b>95%</b><span>2h 43m</span></p><p class="tk-w"><span>7d</span><i class="tk-bar" style="--v:86"></i><b>86%</b><span>4d 4h</span></p><p class="tk-meta"><span>277k fresh tokens</span><span>Sampled just now</span></p></div></div>
+            </div>
+            <div class="ui ui-tk tk tk-card s3b" aria-hidden="true">
+              <div class="tk-ag"><span class="tk-ic"><img src="assets/icons/openai.svg" alt=""></span><div class="tk-body"><p class="tk-top"><b>Codex</b><span class="tk-plan">Plus</span><b class="tk-big tk-end">91% left</b></p></div></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="privacy" aria-labelledby="privacy-h">
+    <div class="wrap">
+      <div class="section-head">
+        <h2 id="privacy-h">Local files, plus 3 network calls. <span class="muted">No account, analytics or telemetry.</span></h2>
+      </div>
+      <div class="grid stats-row" data-moment="counter-rolls">
+        <div class="stat"><p class="t-stat">6</p><p class="t-small muted">agents it can read</p></div>
+        <div class="stat"><p class="t-stat">30s</p><p class="t-small muted">between refreshes</p></div>
+        <div class="stat"><p class="t-stat">3</p><p class="t-small muted">network calls, all below</p></div>
+        <div class="stat"><p class="t-stat">0</p><p class="t-small muted">accounts or trackers</p></div>
+      </div>
+      <ul class="rows calls">
+        <li><span class="rows__name">Cursor</span><p>Reads Cursor's own token, read-only, and never refreshes it.</p><span class="rows__value">api2.cursor.sh</span></li>
+        <li><span class="rows__name">Copilot</span><p>Asks the gh CLI for your GitHub token, at most every 5 minutes.</p><span class="rows__value">api.github.com</span></li>
+        <li><span class="rows__name">Updates</span><p>Sparkle fetches a signed appcast about once a day. System profiling is off.</p><span class="rows__value">github.com</span></li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="section" id="install" aria-labelledby="install-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5">
+          <div class="section-head">
+            <h2 id="install-h">2 ways to install Tokko.</h2>
+            <p>Needs macOS 13 or later. Signed with a Developer ID and notarized by Apple.</p>
+          </div>
+          <ol class="how">
+            <li><span class="step-num">1</span><span>Run the Homebrew cask, or unzip Tokko.app into Applications.</span></li>
+            <li><span class="step-num">2</span><span>Open it. A gauge appears in the menu bar.</span></li>
+            <li><span class="step-num">3</span><span>Tick Open at login in the popover.</span></li>
+          </ol>
+          <div class="btn-row" style="margin-top: var(--s-6)">
+            <a class="btn btn--primary btn--xl" href="https://github.com/felipevlourenco/tokko/releases/latest">Download for Mac</a>
+            <a class="link" href="https://github.com/felipevlourenco/tokko/releases">See all releases</a>
+          </div>
+        </div>
+        <div class="panel install-panel span-6 start-7">
+          <div class="stage stage--fade-b"><div class="at-rise fit" style="--fit-max:560px;--ax:max(24px, 50% - 280px);--ay:56px;--ay-sm:24px" data-ui-loop>
+            <div class="ui ui-panel ui-term" data-ui="terminal-run">
+              <div class="ui-term__head">
+                <span class="ui-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="ui-term__title">Terminal</span>
+                <span class="ui-meta">zsh</span>
+              </div>
+              <div class="ui-term__screen" data-term-screen>
+                <div class="ui-term__track" data-term-track>
+                  <div class="ui-term__ln ui-term__cmd"><span class="ui-term__cwd">~</span><span class="ui-term__sig">$</span><span class="ui-term__typed" data-term-cmd>brew install --cask felipevlourenco/tokko/tokko</span></div>
+                  <div class="ui-term__ln ui-term__meter" data-term-out data-term-meter><span class="ui-term__bar" style="--p:1"><i></i></span><span class="ui-term__count" data-term-count>Downloading Tokko</span></div>
+                  <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">Tokko.zip</span><span class="ui-term__n">2.4 MB</span><span class="ui-term__t">ok</span></div>
+                  <div class="ui-term__ln ui-term__log" data-term-out data-term-step><svg class="ui-term__tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.5 8.4 2.8 2.8 6.2-6.4"/></svg><span class="ui-term__path">Tokko.app</span><span class="ui-term__n">1 app</span><span class="ui-term__t">ok</span></div>
+                  <div class="ui-term__ln ui-term__gap" data-term-out aria-hidden="true"></div>
+                  <div class="ui-term__ln ui-term__sum" data-term-out><span class="ui-term__key">Cask</span><span class="ui-term__val">tokko installed</span></div>
+                  <div class="ui-term__ln ui-term__done" data-term-out data-term-done><span class="ui-term__ok"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4.5 8.3 2.4 2.4 4.6-5"/></svg></span><b>Done</b><span class="ui-term__dim">open Tokko</span></div>
+                  <div class="ui-term__ln ui-term__cmd" data-term-next><span class="ui-term__cwd">~</span><span class="ui-term__sig">$</span><span class="ui-term__typed"></span><i class="ui-term__caret" aria-hidden="true"></i></div>
+                </div>
+              </div>
+            </div>
+          </div></div>
+        </div>
+      </div>
+      <p class="t-small" style="margin-top: var(--s-6)">If Homebrew calls the tap untrusted, run <code>brew trust felipevlourenco/tokko</code> first. Updates arrive on their own through Sparkle, and ask before installing.</p>
+    </div>
+  </section>
+
+  <section class="section" id="faq" aria-labelledby="faq-h">
+    <div class="wrap">
+      <div class="grid grid--top">
+        <div class="span-5 stack-5">
+          <h2 id="faq-h">Questions</h2>
+          <p>Something missing? Open an issue and ask.</p>
+          <a class="link" href="https://github.com/felipevlourenco/tokko/issues">Open an issue</a>
+          <ul class="agent-icons">
+            <li><span class="ic-tile ic-tile--48"><img class="ic" src="assets/icons/claude.svg" alt="Claude Code" width="24" height="24"></span></li>
+            <li><span class="ic-tile ic-tile--48"><img class="ic ic-ink" src="assets/icons/openai.svg" alt="Codex" width="24" height="24"></span></li>
+            <li><span class="ic-tile ic-tile--48"><img class="ic ic-ink" src="assets/icons/cursor.svg" alt="Cursor" width="24" height="24"></span></li>
+            <li><span class="ic-tile ic-tile--48"><img class="ic ic-ink" src="assets/icons/github-copilot.svg" alt="Copilot" width="24" height="24"></span></li>
+            <li><span class="ic-tile ic-tile--48"><img class="ic" src="assets/icons/gemini.svg" alt="Gemini CLI" width="24" height="24"></span></li>
+            <li><span class="ic-tile ic-tile--48"><img class="ic ic-ink" src="assets/icons/grok.svg" alt="Grok" width="24" height="24"></span></li>
+          </ul>
+        </div>
+        <div class="faq span-6 start-7">
+          <div class="faq__item"><h3>Which plans does Tokko work with?</h3><p>Codex and Cursor work out of the box. Claude Code shows exact numbers on Pro and Max, since only those plans send them. Copilot needs a signed-in gh.</p></div>
+          <div class="faq__item"><h3>Why does Claude Code say estimate?</h3><p>Exact numbers need the statusline script. Click Enable exact % on the card, send one message, and it switches within 30 seconds.</p></div>
+          <div class="faq__item"><h3>Why no percent for Gemini?</h3><p>Gemini CLI saves no quota percentage, so Tokko shows tokens and requests from the last 24 hours instead.</p></div>
+          <div class="faq__item"><h3>Is this menu bar app Mac only?</h3><p>Yes. It is a macOS 13 or later menu bar app, and there is no Windows or Linux build.</p></div>
+          <div class="faq__item"><h3>Can a usage number be wrong?</h3><p>Yes, a little. Limits are shared with claude.ai and other machines that leave no local file, so a percent can lag behind. The card says when it was sampled.</p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
+  <div class="wrap">
+    <div class="closing__cta close--type">
+      <div class="section-head">
+        <h2 id="close-h">Download Tokko for Mac</h2>
+        <p>Free and open source under the MIT licence.</p>
+      </div>
+      <a class="btn btn--primary btn--xl btn--wide" href="https://github.com/felipevlourenco/tokko/releases/latest">Download for Mac<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
+    </div>
+    <div class="closing__links">
+      <div class="grid">
+        <div class="span-6 stack-4">
+          <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>Tokko</a>
+          <p class="footer__lede">A menu bar app that shows how much of your AI coding agents' rate limits is left.</p>
+        </div>
+        <div class="span-2 start-7 footer__col"><h3>Product</h3><ul><li><a href="#agents">Agents</a></li><li><a href="#install">Install</a></li><li><a href="#privacy">Privacy</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Project</h3><ul><li><a href="https://github.com/felipevlourenco/tokko">GitHub</a></li><li><a href="https://github.com/felipevlourenco/tokko/releases">Releases</a></li><li><a href="https://github.com/felipevlourenco/tokko/issues">Issues</a></li></ul></div>
+        <div class="span-2 footer__col"><h3>Help</h3><ul><li><a href="#faq">FAQ</a></li><li><a href="#exact">Claude Code setup</a></li><li><a href="https://github.com/felipevlourenco/homebrew-tokko">Homebrew tap</a></li></ul></div>
+      </div>
+      <div class="footer__legal">
+        <span>&copy; 2026 Felipe Lourenço &nbsp; <a href="https://github.com/felipevlourenco/tokko#privacy">Privacy</a> &nbsp; <a href="https://github.com/felipevlourenco/tokko/blob/main/LICENSE">MIT licence</a></span>
+        <span>Product names and logos are trademarks of their owners.</span>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<script type="module" src="assets/system.js"></script>
+<script type="module" src="assets/motion/motion.js"></script>
+<script type="module" src="assets/layout/layout.js"></script>
+</body>
+</html>
