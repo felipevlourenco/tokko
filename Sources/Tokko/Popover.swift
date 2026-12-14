@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 
 enum Agent: String, CaseIterable {
@@ -96,6 +97,7 @@ struct PopoverView: View {
                 .monospacedDigit()
             Spacer()
             if showQuit {
+                LoginToggle()
                 Button("Quit") { NSApplication.shared.terminate(nil) }
                     .controlSize(.small)
                     .keyboardShortcut("q")
@@ -107,6 +109,25 @@ struct PopoverView: View {
     private var updateStatus: String {
         if isRefreshing || updatedAt == nil { return "Reading usage…" }
         return updatedAt.map { "Updated " + $0.formatted(date: .omitted, time: .standard) } ?? ""
+    }
+}
+
+/// "Open at login" via SMAppService (the app's own login item; also visible in System Settings → Login Items).
+private struct LoginToggle: View {
+    @State private var enabled = SMAppService.mainApp.status == .enabled
+
+    var body: some View {
+        Toggle("Open at login", isOn: Binding(get: { enabled }, set: set))
+            .toggleStyle(.checkbox)
+            .controlSize(.small)
+            .font(.caption)
+            .onAppear { enabled = SMAppService.mainApp.status == .enabled }
+    }
+
+    private func set(_ on: Bool) {
+        // Fails when not running as an .app bundle (e.g. `swift run`); the checkbox then snaps back.
+        try? on ? SMAppService.mainApp.register() : SMAppService.mainApp.unregister()
+        enabled = SMAppService.mainApp.status == .enabled
     }
 }
 
