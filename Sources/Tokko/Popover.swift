@@ -57,8 +57,13 @@ struct PopoverView: View {
     }
 
     private var header: some View {
-        HStack {
-            Text("Agent usage")
+        HStack(spacing: 8) {
+            // The bundle's AppIcon; `swift run` has no bundle and shows the generic one.
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 27, height: 27)
+                .accessibilityHidden(true)
+            Text("Tokko")
                 .font(.system(size: 17, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
             Spacer()
