@@ -102,9 +102,15 @@ func sortRows(_ rows: [Row]) -> [Row] {
     }
 }
 
-/// Menu bar text: lowest % left (or, with `used`, the highest % used) over all exact rows, "—" when there is none.
-func titleText(_ rows: [Row], used: Bool = false) -> String {
-    rows.compactMap(\.worstLeft).min().map { used ? fmtUsed($0) : fmtPct($0) } ?? "—"
+/// The row the menu bar shows: the `pinned` agent, else (also when it has no exact row) the one with the least left.
+func menuBarRow(_ rows: [Row], pinned: String? = nil) -> Row? {
+    let exact = rows.filter { $0.worstLeft != nil }
+    return exact.first { $0.agent == pinned } ?? sortRows(exact).first
+}
+
+/// Menu bar text: that row's lowest % left (or, with `used`, % used), "—" when no row is exact.
+func titleText(_ rows: [Row], used: Bool = false, pinned: String? = nil) -> String {
+    menuBarRow(rows, pinned: pinned)?.worstLeft.map { used ? fmtUsed($0) : fmtPct($0) } ?? "—"
 }
 
 // MARK: - File helpers

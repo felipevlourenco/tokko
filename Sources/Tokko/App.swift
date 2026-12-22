@@ -118,6 +118,19 @@ struct PopoverRoot: View {
     }
 }
 
+/// The agent's logo, which says whose number it is (its symbol if the logo is missing); the gauge while there is none.
+/// Always a template: menu bar icons are drawn in the menu bar's own colour.
+func menuBarImage(_ agent: String?) -> NSImage? {
+    guard let agent, let logo = agentLogo(agent) else {
+        return NSImage(systemSymbolName: agent.map { agentStyle($0).symbol } ?? "gauge", accessibilityDescription: agent ?? "Tokko")
+    }
+    let scale = 16 / max(logo.size.width, logo.size.height)
+    logo.size = NSSize(width: logo.size.width * scale, height: logo.size.height * scale)
+    logo.isTemplate = true
+    logo.accessibilityDescription = agent
+    return logo
+}
+
 /// Menu bar item: left click toggles the popover, right click opens the Settings / About menu.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
@@ -136,16 +149,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.behavior = .transient
 
         if let b = item.button {
-            b.image = NSImage(systemSymbolName: "gauge", accessibilityDescription: "Tokko")
             b.imagePosition = .imageLeading
             b.target = self
             b.action = #selector(clicked)
             b.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
-        titleWatch = Publishers.CombineLatest(store.$reading, settings.$showUsed)
+        titleWatch = Publishers.CombineLatest3(store.$reading, settings.$showUsed, settings.$pinned)
             .receive(on: RunLoop.main)
-            .sink { [weak self] reading, used in
-                self?.item.button?.title = " " + titleText(reading?.rows ?? [], used: used)
+            .sink { [weak self] reading, used, pinned in
+                let rows = reading?.rows ?? []
+                let agent = menuBarRow(rows, pinned: pinned)?.agent
+                self?.item.button?.image = menuBarImage(agent)
+                self?.item.button?.toolTip = agent ?? "Tokko"
+                self?.item.button?.title = " " + titleText(rows, used: used, pinned: pinned)
             }
     }
 
@@ -204,6 +220,15 @@ struct SettingsView: View {
             Section("Display") {
                 Toggle("Show % used instead of % left", isOn: $settings.showUsed)
                 Text(settings.showUsed ? "Example: 22% used, bars fill as you use more." : "Example: 78% left, bars drain as you use more.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Picker("Menu bar shows", selection: $settings.pinned) {
+                    Text("Lowest across agents").tag(String?.none)
+                    // Gemini CLI reports no quota %, so there is nothing to pin.
+                    ForEach(trackableAgents.filter { $0 != Agent.gemini.rawValue }, id: \.self) { name in
+                        Text(name).tag(String?.some(name))
+                    }
+                }
+                Text("A pinned agent that is hidden or has no data falls back to the lowest.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Notifications") {

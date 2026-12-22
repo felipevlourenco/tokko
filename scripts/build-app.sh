@@ -11,6 +11,8 @@ app=build/Tokko.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
+# Agent logos, shared with the landing page.
+cp docs/assets/icons/{claude,openai,grok,gemini,cursor,github-copilot}.svg "$app/Contents/Resources/"
 bin=$(swift build "${flags[@]}" --show-bin-path)
 cp "$bin/Tokko" "$app/Contents/MacOS/Tokko"
 ditto "$bin/Sparkle.framework" "$app/Contents/Frameworks/Sparkle.framework"
