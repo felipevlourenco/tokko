@@ -262,6 +262,11 @@ final class CollectorsTests: XCTestCase {
         let c = Row(agent: "C", exact: false, five: Win(left: nil, resetsAt: nil, idle: true), asOf: now)
         XCTAssertEqual(sortRows([c, b, a]).map(\.agent), ["A", "B", "C"])
         XCTAssertEqual(titleText([a, b, c]), "20%")
+        XCTAssertEqual(titleText([a, b, c], pinned: "B"), "40%")
+        XCTAssertEqual(menuBarRow([a, b, c])?.agent, "A")
+        XCTAssertEqual(menuBarRow([a, b, c], pinned: "B")?.agent, "B")
+        XCTAssertEqual(menuBarRow([a, b, c], pinned: "C")?.agent, "A")        // no exact data
+        XCTAssertEqual(menuBarRow([a, b, c], pinned: "Hidden")?.agent, "A")   // not collected
         XCTAssertEqual(titleText([c]), "—")
         XCTAssertEqual(titleText([]), "—")
     }

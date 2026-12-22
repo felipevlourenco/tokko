@@ -19,7 +19,7 @@
   <img src="docs/popover.png" alt="Tokko popover with one card per agent" width="384">
 </p>
 
-The menu bar shows the **lowest `% left`** across your agents, so one glance tells you when you are about to run out of something. Click it for one card per agent, with each window's remaining quota and when it resets.
+The menu bar shows the **lowest `% left`** across your agents, next to that agent's icon, so one glance tells you what you are about to run out of. To always show one agent instead, pick it in Settings (right-click the menu bar icon). Click it for one card per agent, with each window's remaining quota and when it resets.
 
 ## Supported agents
 
@@ -145,3 +145,5 @@ Lose the private key and existing installs can no longer verify updates, so keep
 ## License
 
 [MIT](LICENSE)
+
+The agent logos come from [gilbarbara/logos](https://github.com/gilbarbara/logos) (CC0). The marks belong to their owners; Tokko is not affiliated with them.

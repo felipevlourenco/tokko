@@ -14,11 +14,15 @@ final class Settings: ObservableObject {
 
     @Published var notify: Bool { didSet { defaults.set(notify, forKey: "notify") } }
 
+    /// Agent the menu bar always shows; nil = whichever has the least left.
+    @Published var pinned: String? { didSet { defaults.set(pinned, forKey: "pinnedAgent") } }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showUsed = defaults.bool(forKey: "showUsed")
         notify = defaults.object(forKey: "notify") as? Bool ?? true
         hidden = Set(defaults.stringArray(forKey: "hiddenAgents") ?? [])
+        pinned = defaults.string(forKey: "pinnedAgent")
     }
 
     func isShown(_ agent: String) -> Bool { !hidden.contains(agent) }

@@ -29,6 +29,18 @@ final class PopoverTests: XCTestCase {
         XCTAssertEqual(roster.map(\.name), ["Claude Code", "Grok", "Gemini CLI"])
     }
 
+    func testEveryAgentHasItsOwnSymbol() {
+        XCTAssertEqual(Set(trackableAgents.map { agentStyle($0).symbol }).count, trackableAgents.count)
+    }
+
+    func testEveryAgentHasALogoFile() {
+        let icons = URL(fileURLWithPath: #filePath).appendingPathComponent("../../../docs/assets/icons").standardized
+        for agent in trackableAgents {
+            let file = agentStyle(agent).logo.map { icons.appendingPathComponent("\($0).svg") }
+            XCTAssertNotNil(file.flatMap(NSImage.init(contentsOf:)), agent)
+        }
+    }
+
     func testUsedFormattingAndTitle() {
         XCTAssertEqual(fmtUsed(78.2), "22%")
         XCTAssertEqual(fmtUsed(100), "0%")
@@ -46,9 +58,13 @@ final class PopoverTests: XCTestCase {
         XCTAssertFalse(s.showUsed)
         XCTAssertTrue(s.isShown("Codex"))
         s.showUsed = true
+        s.pinned = "Codex"
         s.setShown("Codex", false)
         let again = Settings(defaults: d)
         XCTAssertTrue(again.showUsed)
+        XCTAssertEqual(again.pinned, "Codex")
+        again.pinned = nil
+        XCTAssertNil(Settings(defaults: d).pinned)
         XCTAssertFalse(again.isShown("Codex"))
         again.setShown("Codex", true)
         XCTAssertTrue(again.isShown("Codex"))

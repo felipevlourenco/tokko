@@ -9,6 +9,28 @@ enum Agent: String, CaseIterable {
     case gemini = "Gemini CLI"
 }
 
+/// Each agent's logo file, plus the symbol and tint used when there is none. Shared by the popover and the menu bar.
+func agentStyle(_ name: String) -> (logo: String?, symbol: String, tint: Color) {
+    switch Agent(rawValue: name) {
+    case .claude: ("claude", "asterisk", .orange)
+    case .codex: ("openai", "terminal", .teal)
+    case .grok: ("grok", "circle.slash", .purple)
+    case .gemini: ("gemini", "sparkles", .blue)
+    case nil where name == "Cursor": ("cursor", "cursorarrow", .indigo)
+    case nil where name == "Copilot": ("github-copilot", "chevron.left.forwardslash.chevron.right", .indigo)
+    case nil: (nil, "questionmark", .indigo)
+    }
+}
+
+/// The logo from the app bundle (build-app.sh copies it from docs/assets/icons); nil under `swift run` and in tests.
+/// Claude and Gemini keep their colours. The black logos are templates, so they follow light and dark mode.
+func agentLogo(_ name: String) -> NSImage? {
+    guard let file = agentStyle(name).logo, let url = Bundle.main.url(forResource: file, withExtension: "svg"),
+          let image = NSImage(contentsOf: url) else { return nil }
+    image.isTemplate = !["claude", "gemini"].contains(file)
+    return image
+}
+
 struct AgentEntry: Identifiable {
     let name: String
     let reading: Row?
@@ -217,20 +239,20 @@ private struct AgentView: View {
     }
 
     private var icon: some View {
-        let appearance: (symbol: String, tint: Color)
-        switch agent {
-        case .claude: appearance = ("asterisk", .orange)
-        case .codex: appearance = ("terminal", .teal)
-        case .grok: appearance = ("circle.slash", .purple)
-        case .gemini: appearance = ("sparkles", .blue)
-        case nil: appearance = ("chevron.left.forwardslash.chevron.right", .indigo)
+        let style = agentStyle(entry.name)
+        let logo = agentLogo(entry.name)
+        let monochrome = logo?.isTemplate == true
+        return Group {
+            if let logo {
+                Image(nsImage: logo).resizable().aspectRatio(contentMode: .fit).frame(width: 16, height: 16)
+            } else {
+                Image(systemName: style.symbol).font(.system(size: 12, weight: .semibold))
+            }
         }
-        return Image(systemName: appearance.symbol)
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(appearance.tint)
-            .frame(width: 27, height: 27)
-            .background(appearance.tint.opacity(0.17), in: RoundedRectangle(cornerRadius: 7))
-            .accessibilityHidden(true)
+        .foregroundStyle(monochrome ? Color.primary : style.tint)
+        .frame(width: 27, height: 27)
+        .background(monochrome ? Color.primary.opacity(0.08) : style.tint.opacity(0.17), in: RoundedRectangle(cornerRadius: 7))
+        .accessibilityHidden(true)
     }
 
     private func windows(_ row: Row, now: Date) -> some View {
