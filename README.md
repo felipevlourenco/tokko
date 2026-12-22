@@ -83,6 +83,10 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 - **idle** means the window's reset time has passed, so 100 % is left until your next message.
 - **Sampled N ago** appears when the data is older than 2 minutes. Limits are shared with other surfaces (claude.ai, other machines) that leave no local file, so a percentage can lag behind reality.
 
+## Notifications
+
+Tokko sends a macOS notification when a window reaches 15% left, and another when that window resets. Each fires once per window, only for exact readings of agents that are not hidden. Turn them off in Settings (right-click the menu bar icon).
+
 ## Privacy
 
 Tokko reads local files only, with two exceptions whose quotas live on the vendor's servers:
@@ -101,7 +105,7 @@ The third network use is the update check: Sparkle downloads `appcast.xml` from 
 - The Claude estimate uses 5 h blocks like `ccusage` (UTC hour floor, 10 h look-back); unbroken activity longer than 10 h can place the block start wrong. It is a community approximation, not Anthropic's rule.
 - Tokko polls every 30 s and again whenever the popover opens.
 - If the menu bar item is not visible, the bar may be full (notch, many items): macOS hides what does not fit. With menu bar auto-hide on, the bar can hide while the popover is open (a known `MenuBarExtra` quirk).
-- Not included: a context-window gauge and alerts.
+- Not included: a context-window gauge.
 
 ## Build from source
 
