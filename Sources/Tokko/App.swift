@@ -62,9 +62,15 @@ final class Store: ObservableObject {
     private let settings: Settings
     private var timer: Timer?
     private var hiddenWatch: AnyCancellable?
+    private let notifier = Notifier()
+    private var notifyWatch: AnyCancellable?
 
     init(settings: Settings) {
         self.settings = settings
+        // Asks for permission at launch, and again when the setting is turned on.
+        notifyWatch = settings.$notify.removeDuplicates().sink { [notifier] on in
+            if on { Task { @MainActor in notifier.authorize() } }
+        }
         refresh()
         // ponytail: plain 30 s poll; add FSEvents / an offset cache only if one pass takes >1 s.
         timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -86,7 +92,10 @@ final class Store: ObservableObject {
         }
         Task {
             let r = await collection.value
-            if hidden == settings.hidden { reading = r }   // a newer pass is in flight if it changed meanwhile
+            if hidden == settings.hidden {   // else a newer pass is in flight
+                reading = r
+                notifier.check(r.rows, settings: settings, now: r.updatedAt)
+            }
             isRefreshing = false
         }
     }
@@ -195,6 +204,11 @@ struct SettingsView: View {
             Section("Display") {
                 Toggle("Show % used instead of % left", isOn: $settings.showUsed)
                 Text(settings.showUsed ? "Example: 22% used, bars fill as you use more." : "Example: 78% left, bars drain as you use more.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section("Notifications") {
+                Toggle("Notify when a limit is low or resets", isOn: $settings.notify)
+                Text("Once per window, at \(settings.showUsed ? "\(fmtUsed(lowLeft)) used" : "\(fmtPct(lowLeft)) left"). Allow Tokko in System Settings → Notifications.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Agents") {

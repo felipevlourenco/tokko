@@ -12,9 +12,12 @@ final class Settings: ObservableObject {
     @Published var showUsed: Bool { didSet { defaults.set(showUsed, forKey: "showUsed") } }
     @Published var hidden: Set<String> { didSet { defaults.set(hidden.sorted(), forKey: "hiddenAgents") } }
 
+    @Published var notify: Bool { didSet { defaults.set(notify, forKey: "notify") } }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showUsed = defaults.bool(forKey: "showUsed")
+        notify = defaults.object(forKey: "notify") as? Bool ?? true
         hidden = Set(defaults.stringArray(forKey: "hiddenAgents") ?? [])
     }
 

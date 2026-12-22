@@ -191,7 +191,7 @@ private struct AgentView: View {
             }
             Spacer(minLength: 4)
             if let left = entry.reading?.worstLeft {
-                if left <= 15 {
+                if left <= lowLeft {
                     Image(systemName: "exclamationmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(.red)
@@ -260,7 +260,7 @@ private struct AgentView: View {
                             // Colour always follows how much budget is left; the fill follows the chosen reading.
                             let shown = showUsed ? 100 - left : left
                             Capsule()
-                                .fill(left <= 15 ? Color.red : left <= 40 ? Color.orange : Color.green)
+                                .fill(left <= lowLeft ? Color.red : left <= 40 ? Color.orange : Color.green)
                                 .frame(width: geometry.size.width * min(1, max(0, shown / 100)))
                         }
                     }
