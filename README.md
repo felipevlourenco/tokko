@@ -78,6 +78,7 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 ## Reading the numbers
 
 - **% left** is the share of the plan's window not yet used. A card's headline is the lowest of its windows. Agents publish percentages, not token capacities, so Tokko does not invent a "tokens left" count.
+- **At this pace, out in N** appears under a window that would run out before it resets, going by the average pace since it started. It stays hidden in the first tenth of a window.
 - **fresh tokens** is secondary: Claude `input + output + cache creation`, Codex `(input − cached) + output`. Cache reads are excluded, so it will not match `ccusage`.
 - **exact** means the percentage comes straight from the agent. **estimate** means no percentage is available.
 - **idle** means the window's reset time has passed, so 100 % is left until your next message.

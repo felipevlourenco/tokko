@@ -13,7 +13,7 @@ func parseGrokUsage(_ data: Data, now: Date) -> Row? {
     let period = String(((o["period"] as? String) ?? "").filter { $0.isLetter }.prefix(10)).lowercased()
     var row: Row
     if let reset {
-        row = Row(agent: "Grok", exact: true, week: makeWin(Lim(used: used, resetsAt: reset), now: now), asOf: now)
+        row = Row(agent: "Grok", exact: true, week: makeWin(Lim(used: used, resetsAt: reset), now: now, length: period == "weekly" ? sevenDays : nil), asOf: now)
     } else {   // no reset time: still a real percent, shown without a reset
         row = Row(agent: "Grok", exact: true, week: Win(left: 100 - used, resetsAt: nil, idle: false), asOf: now)
     }

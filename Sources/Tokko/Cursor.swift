@@ -41,7 +41,10 @@ func parseCursorUsage(_ data: Data, now: Date) -> Row? {
           let plan = o["planUsage"] as? [String: Any], let used = (plan["totalPercentUsed"] as? NSNumber)?.doubleValue,
           let endMs = (o["billingCycleEnd"] as? String).flatMap(Double.init) ?? (o["billingCycleEnd"] as? NSNumber)?.doubleValue,
           let end = epoch(NSNumber(value: endMs)) else { return nil }
-    return Row(agent: "Cursor", exact: true, week: makeWin(Lim(used: used, resetsAt: end), now: now), asOf: now)
+    // Without the cycle's start its length is unknown, and there is no run-out forecast.
+    let start = (o["billingCycleStart"] as? String).flatMap(Double.init) ?? (o["billingCycleStart"] as? NSNumber)?.doubleValue
+    let length = start.flatMap { epoch(NSNumber(value: $0)) }.map { end.timeIntervalSince($0) }
+    return Row(agent: "Cursor", exact: true, week: makeWin(Lim(used: used, resetsAt: end), now: now, length: length), asOf: now)
 }
 
 private let cursorLock = NSLock()
