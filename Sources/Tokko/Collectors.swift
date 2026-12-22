@@ -10,6 +10,17 @@ struct Win: Equatable {
     var left: Double?
     var resetsAt: Date?
     var idle: Bool
+    var length: TimeInterval? = nil   // how long the whole window lasts, when the agent says
+}
+
+/// Seconds until the window runs out at its average pace up to `asOf` (when `left` was read).
+/// nil unless that comes before the reset, or in the first tenth of a window, where the pace means little.
+func runsOutIn(_ w: Win, asOf: Date, now: Date) -> TimeInterval? {
+    guard !w.idle, let left = w.left, left > 0, left < 100, let reset = w.resetsAt, let length = w.length else { return nil }
+    let elapsed = length - reset.timeIntervalSince(asOf)
+    guard elapsed >= length / 10 else { return nil }
+    let out = left * elapsed / (100 - left) - now.timeIntervalSince(asOf)
+    return out > 0 && out < reset.timeIntervalSince(now) ? out : nil
 }
 
 struct Row: Equatable {
@@ -29,6 +40,7 @@ struct Row: Equatable {
 }
 
 let fiveHours: TimeInterval = 5 * 3600
+let sevenDays: TimeInterval = 7 * 86400
 let lookBack: TimeInterval = 10 * 3600   // ponytail: 10 h = 2 windows; unbroken activity longer than that mis-places the block start
 
 // MARK: - Formatting
@@ -68,6 +80,7 @@ extension Row {
             }
             let reset = w.resetsAt.map { "resets in \(fmtDuration($0.timeIntervalSince(now))) (at \(fmtClock($0, weekday: label != "5h")))" } ?? ""
             out.append("\(label) window\(est): " + (w.left.map { "\(fmtPct($0)) left, " } ?? "") + reset)
+            if let s = runsOutIn(w, asOf: asOf, now: now) { out.append("at this pace, out in \(fmtDuration(s))") }
         }
         if let t = tokens { out.append("Fresh tokens this window: \(fmtTokens(t))") }
         let age = now.timeIntervalSince(asOf)
@@ -154,9 +167,9 @@ struct Lim { var used: Double; var resetsAt: Date }
 
 func codexFresh(_ u: [String: Any]) -> Int { max(0, int(u["input_tokens"]) - int(u["cached_input_tokens"])) + int(u["output_tokens"]) }
 
-func makeWin(_ l: Lim, now: Date) -> Win {
-    l.resetsAt <= now ? Win(left: 100, resetsAt: l.resetsAt, idle: true)
-                      : Win(left: max(0, min(100, 100 - l.used)), resetsAt: l.resetsAt, idle: false)
+func makeWin(_ l: Lim, now: Date, length: TimeInterval? = nil) -> Win {
+    l.resetsAt <= now ? Win(left: 100, resetsAt: l.resetsAt, idle: true, length: length)
+                      : Win(left: max(0, min(100, 100 - l.used)), resetsAt: l.resetsAt, idle: false, length: length)
 }
 
 /// Fresh tokens since `start`: per file, the growth of the cumulative `total_token_usage` (repeats count 0, drops clamp to 0).
@@ -217,8 +230,9 @@ func codex(home: URL, env: [String: String], now: Date) -> Row {
     }
     row.exact = true
     row.asOf = at
-    row.five = five.map { makeWin($0.0, now: now) }
-    row.week = week.map { makeWin($0.0, now: now) }
+    func win(_ e: (Lim, Int)) -> Win { makeWin(e.0, now: now, length: e.1 > 0 ? Double(e.1) * 60 : nil) }
+    row.five = five.map(win)
+    row.week = week.map(win)
     if let p = rl["plan_type"] as? String {   // only letters/digits, short: log text is never shown as-is
         let clean = String(p.filter { $0.isLetter || $0.isNumber }.prefix(12))
         row.plan = clean.isEmpty ? nil : clean
@@ -314,7 +328,7 @@ func claude(home: URL, env: [String: String], now: Date, live: (() -> Data?)? = 
     if let t = tee, let f = t.five, f.resetsAt <= now, events.contains(where: { $0.ts > f.resetsAt.addingTimeInterval(60) }) { staleTee = true }
     let exactSrc: (five: Lim?, week: Lim?, at: Date)? = api.map { ($0.five, $0.week, now) } ?? tee.flatMap { staleTee ? nil : ($0.five, $0.week, $0.writtenAt) }
     if let t = exactSrc {
-        var row = Row(agent: Agent.claude.rawValue, exact: true, five: t.five.map { makeWin($0, now: now) }, week: t.week.map { makeWin($0, now: now) }, asOf: t.at)
+        var row = Row(agent: Agent.claude.rawValue, exact: true, five: t.five.map { makeWin($0, now: now, length: fiveHours) }, week: t.week.map { makeWin($0, now: now, length: sevenDays) }, asOf: t.at)
         if let f = t.five, f.resetsAt > now {
             let start = f.resetsAt.addingTimeInterval(-fiveHours)
             row.tokens = events.filter { $0.ts >= start }.reduce(0) { $0 + $1.tokens }

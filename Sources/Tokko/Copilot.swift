@@ -11,12 +11,15 @@ func parseCopilotUsage(_ data: Data, now: Date) -> Row? {
     guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
           let snaps = o["quota_snapshots"] as? [String: Any],
           let reset = (o["quota_reset_date_utc"] as? String).flatMap(isoDate) else { return nil }
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(identifier: "UTC")!
+    let length = utc.date(byAdding: .month, value: -1, to: reset).map { reset.timeIntervalSince($0) }
     // The row has two window slots: keep the two tightest quotas that have a real limit.
     var wins: [(label: String, win: Win)] = []
     for (key, label) in [("chat", "chat"), ("completions", "completions"), ("premium_interactions", "premium")] {
         guard let q = snaps[key] as? [String: Any], q["unlimited"] as? Bool != true, q["has_quota"] as? Bool != false,
               let left = (q["percent_remaining"] as? NSNumber)?.doubleValue else { continue }
-        wins.append((label, makeWin(Lim(used: 100 - left, resetsAt: reset), now: now)))
+        wins.append((label, makeWin(Lim(used: 100 - left, resetsAt: reset), now: now, length: length)))
     }
     wins.sort { ($0.win.left ?? 100) < ($1.win.left ?? 100) }
     guard let first = wins.first else { return nil }

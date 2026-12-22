@@ -52,7 +52,7 @@ final class CollectorsTests: XCTestCase {
         let past = now.addingTimeInterval(-60), r7 = now.addingTimeInterval(86400)
         try write([cx(ago(3600), [(70, 300, past), (10, 10080, r7)], input: 1000, cached: 0, output: 100)], ".codex/sessions/2027/01/15/rollout-a.jsonl")
         let r = compute().codex
-        XCTAssertEqual(r.five, Win(left: 100, resetsAt: past, idle: true))
+        XCTAssertEqual(r.five, Win(left: 100, resetsAt: past, idle: true, length: fiveHours))
         XCTAssertEqual(r.week?.left, 90)
         XCTAssertNil(r.tokens)
         XCTAssertTrue(r.lines(now: now).contains { $0.hasPrefix("5h window: idle") })

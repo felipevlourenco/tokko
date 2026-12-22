@@ -237,12 +237,27 @@ private struct AgentView: View {
         Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
             if let five = row.five {
                 windowMeter(label: row.fiveLabel, window: five, now: now)
+                forecast(five, asOf: row.asOf, now: now)
             }
             if let week = row.week {
                 windowMeter(label: row.weekLabel, window: week, now: now)
+                forecast(week, asOf: row.asOf, now: now)
             }
         }
         .padding(.leading, 35)
+    }
+
+    /// Outside a GridRow, so it spans the whole width under its window.
+    @ViewBuilder private func forecast(_ window: Win, asOf: Date, now: Date) -> some View {
+        if let out = runsOutIn(window, asOf: asOf, now: now) {
+            HStack(spacing: 4) {
+                Image(systemName: "flame.fill").foregroundStyle(.orange).accessibilityHidden(true)
+                Text("At this pace, out in \(fmtDuration(out))").foregroundStyle(.secondary)
+            }
+            .font(.caption2)
+            .monospacedDigit()
+            .help("Based on the average pace since this window started")
+        }
     }
 
     private func windowMeter(label: String, window: Win, now: Date) -> some View {
