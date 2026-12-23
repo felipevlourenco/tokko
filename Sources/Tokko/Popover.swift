@@ -1,4 +1,5 @@
 import AppKit
+import Charts
 import ServiceManagement
 import SwiftUI
 
@@ -54,6 +55,8 @@ struct PopoverView: View {
     var hidden: Set<String> = []
     var showQuit = true
     var scrolls = true
+    var history: [UsageSample] = []
+    var showHistory = true
 
     var body: some View {
         let agents = AgentEntry.roster(readings: rows, hidden: hidden)
@@ -116,7 +119,7 @@ struct PopoverView: View {
                 if agent.id != agents.first?.id {
                     Divider().padding(.leading, 35)
                 }
-                AgentView(entry: agent, updatedAt: updatedAt, showUsed: showUsed)
+                AgentView(entry: agent, updatedAt: updatedAt, showUsed: showUsed, history: history, showHistory: showHistory)
                     .padding(.vertical, 9)
             }
         }
@@ -170,16 +173,35 @@ private struct AgentView: View {
     let entry: AgentEntry
     let updatedAt: Date?
     var showUsed = false
+    var history: [UsageSample] = []
+    var showHistory = true
     @State private var setupMessage: String?
+    @State private var expanded = false
 
     private var agent: Agent? { Agent(rawValue: entry.name) }
 
+    /// A click on the card opens its history, when there is a quota to chart.
+    private var canExpand: Bool {
+        guard showHistory, let row = entry.reading, row.exact else { return false }
+        return chartedWindow(row) != nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            header
+            if canExpand {
+                // The header is a real button, for the keyboard and VoiceOver.
+                Button { expanded.toggle() } label: { header.contentShape(Rectangle()) }
+                    .buttonStyle(.plain)
+                    .accessibilityValue(expanded ? "History shown" : "History hidden")
+            } else {
+                header
+            }
             if let row = entry.reading, let updatedAt {
                 if row.five != nil || row.week != nil {
                     windows(row, now: updatedAt)
+                }
+                if canExpand && expanded {
+                    chart(row, now: updatedAt)
                 }
                 if row.tokens != nil || row.exact {
                     metadata(row, now: updatedAt)
@@ -198,6 +220,8 @@ private struct AgentView: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .onTapGesture { if canExpand { expanded.toggle() } }
     }
 
     private var header: some View {
@@ -228,6 +252,14 @@ private struct AgentView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            if showHistory {   // the space is kept on every card, so the numbers stay aligned
+                Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 10)
+                    .opacity(canExpand ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
         }
     }
 
@@ -253,6 +285,33 @@ private struct AgentView: View {
         .frame(width: 27, height: 27)
         .background(monochrome ? Color.primary.opacity(0.08) : style.tint.opacity(0.17), in: RoundedRectangle(cornerRadius: 7))
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func chart(_ row: Row, now: Date) -> some View {
+        if let (label, points) = chartPoints(history, for: row, now: now), let first = points.first, let last = points.last {
+            let value = { (left: Double) in showUsed ? 100 - left : left }
+            HStack(spacing: 8) {
+                Text(label == "7d" ? "Last 7 days" : "\(label), last 7 days").fixedSize().accessibilityHidden(true)
+                Chart(points, id: \.at) { point in
+                    LineMark(x: .value("Time", point.at), y: .value(showUsed ? "% used" : "% left", value(point.left)))
+                }
+                .chartXScale(domain: now.addingTimeInterval(-sevenDays)...now)
+                .chartYScale(domain: 0...100)
+                .chartXAxis(.hidden)
+                .chartYAxis(.hidden)
+                .chartPlotStyle { $0.background(Color.primary.opacity(0.05)) }
+                .frame(height: 24)
+                .accessibilityLabel("\(label) over the last 7 days, from \(Int(value(first.left)))% to \(Int(value(last.left)))% \(showUsed ? "used" : "left")")
+            }
+            .font(.caption2)
+            .foregroundStyle(.secondary)
+            .padding(.leading, 35)
+        } else {
+            Text("History appears after 6 hours of data.")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 35)
+        }
     }
 
     private func windows(_ row: Row, now: Date) -> some View {

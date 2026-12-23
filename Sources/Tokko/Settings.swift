@@ -17,12 +17,16 @@ final class Settings: ObservableObject {
     /// Agent the menu bar always shows; nil = whichever has the least left.
     @Published var pinned: String? { didSet { defaults.set(pinned, forKey: "pinnedAgent") } }
 
+    /// Off = no usage history is saved, and none is kept.
+    @Published var historyChart: Bool { didSet { defaults.set(historyChart, forKey: "historyChart") } }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showUsed = defaults.bool(forKey: "showUsed")
         notify = defaults.object(forKey: "notify") as? Bool ?? true
         hidden = Set(defaults.stringArray(forKey: "hiddenAgents") ?? [])
         pinned = defaults.string(forKey: "pinnedAgent")
+        historyChart = defaults.object(forKey: "historyChart") as? Bool ?? true
     }
 
     func isShown(_ agent: String) -> Bool { !hidden.contains(agent) }
