@@ -77,6 +77,7 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 
 ## Reading the numbers
 
+- **Use X** at the top of the popover names the agent whose tightest window has the most left. It needs two exact readings, and disappears when every agent is at 15% left or less.
 - **% left** is the share of the plan's window not yet used. A card's headline is the lowest of its windows. Agents publish percentages, not token capacities, so Tokko does not invent a "tokens left" count.
 - **At this pace, out in N** appears under a window that would run out before it resets, going by the average pace since it started. It stays hidden in the first tenth of a window.
 - **Session context** shows how full the context window of a session active in the last 30 minutes is. Codex comes from its session logs, Cursor from its local database, and Copilot from the Copilot CLI's session logs (chats in editors leave none). Claude comes from Claude Code's statusline (see [below](#claude-code-exact-)), so it needs that hook and a Claude Code that runs statuslines, such as the terminal; without it nothing is shown rather than a guess. Hide the gauge with **Session context gauge** in Settings.

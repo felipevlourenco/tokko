@@ -397,4 +397,16 @@ extension CollectorsTests {
         }
     }
     func testGrokHiddenWhenNotInstalled() { XCTAssertNil(grok(home: home, now: now)) }
+
+    func testBestRowNeedsTwoExactRowsAndRoomToSpare() {
+        func row(_ agent: String, five: Double, week: Double = 90, exact: Bool = true) -> Row {
+            Row(agent: agent, exact: exact, five: Win(left: five, resetsAt: nil, idle: false),
+                week: Win(left: week, resetsAt: nil, idle: false), asOf: Date())
+        }
+        // Judged by the tightest window: B has more in 5h but less in 7d.
+        XCTAssertEqual(bestRow([row("A", five: 60), row("B", five: 95, week: 20)])?.agent, "A")
+        XCTAssertNil(bestRow([row("A", five: 60)]))
+        XCTAssertNil(bestRow([row("A", five: 60), row("B", five: 80, exact: false)]))
+        XCTAssertNil(bestRow([row("A", five: 15), row("B", five: 10)]))
+    }
 }
