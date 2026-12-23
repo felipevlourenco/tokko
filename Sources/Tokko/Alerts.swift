@@ -4,6 +4,9 @@ import UserNotifications
 /// % left at which a window counts as low (the popover's bar turns red at the same point).
 let lowLeft = 15.0
 
+/// A window forecast to run out sooner than this gets its own warning.
+let runOutWarning: TimeInterval = 3600
+
 struct Notice: Equatable {
     var id: String
     var title: String
@@ -19,6 +22,15 @@ func notices(_ rows: [Row], warned: inout [String: Double], used: Bool = false, 
             guard let window, let left = window.left else { continue }
             let key = "\(row.agent)|\(label)"
             let reset = window.resetsAt?.timeIntervalSince1970 ?? 0
+            // A quiet session has no "current pace", so an old reading never warns.
+            if let eta = runsOutIn(window, asOf: row.asOf, now: now), eta <= runOutWarning,
+               now.timeIntervalSince(row.asOf) < contextAge,
+               warned["\(key)|runout"].map({ reset > $0 + 600 }) ?? true {
+                warned["\(key)|runout"] = reset
+                var body = "At this pace the \(label) window is empty in \(fmtDuration(eta))."
+                if let date = window.resetsAt { body += " Resets in \(fmtDuration(date.timeIntervalSince(now)))." }
+                out.append(Notice(id: "\(key)|runout", title: "\(row.agent) will run out soon", body: body))
+            }
             let previous = warned[key]
             // A clearly later reset time means this is a different window (10 min absorbs jitter).
             let isNewWindow = previous.map { $0 > 0 && reset > $0 + 600 } ?? false

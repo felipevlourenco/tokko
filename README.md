@@ -91,7 +91,7 @@ Click a card to chart the last 7 days of its longest window; at least 6 hours of
 
 ## Notifications
 
-Tokko sends a macOS notification when a window reaches 15% left, and another when that window resets. Each fires once per window, only for exact readings of agents that are not hidden. Turn them off in Settings (right-click the menu bar icon).
+Tokko sends a macOS notification when a window reaches 15% left, and another when that window resets. It also warns when, at the average pace since the window started, it would run out within 1 hour (not in the first tenth of a window, and not from readings older than 30 minutes). Each fires once per window, only for exact readings of agents that are not hidden. Turn them off in Settings (right-click the menu bar icon).
 
 ## Privacy
 
