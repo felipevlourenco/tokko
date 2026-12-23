@@ -34,6 +34,7 @@ struct Row: Equatable {
     var note: String? = nil
     var fiveLabel = "5h"       // display names, for agents whose windows are not 5 h / 7 d (e.g. Copilot's monthly quotas)
     var weekLabel = "7d"
+    var context: Double? = nil   // % of the context window the recently active session has filled
 
     /// Lowest % left over this row's windows; nil unless exact.
     var worstLeft: Double? { exact ? [five?.left, week?.left].compactMap { $0 }.min() : nil }
@@ -41,6 +42,7 @@ struct Row: Equatable {
 
 let fiveHours: TimeInterval = 5 * 3600
 let sevenDays: TimeInterval = 7 * 86400
+let contextAge: TimeInterval = 30 * 60   // a session quiet for longer is not "current"
 let lookBack: TimeInterval = 10 * 3600   // ponytail: 10 h = 2 windows; unbroken activity longer than that mis-places the block start
 
 // MARK: - Formatting
@@ -83,6 +85,7 @@ extension Row {
             if let s = runsOutIn(w, asOf: asOf, now: now) { out.append("at this pace, out in \(fmtDuration(s))") }
         }
         if let t = tokens { out.append("Fresh tokens this window: \(fmtTokens(t))") }
+        if let c = context { out.append("Session context: \(Int(c.rounded()))% full") }
         let age = now.timeIntervalSince(asOf)
         if age > 120 { out.append("as of \(fmtDuration(age)) ago") }
         if let n = note { out.append(n) }
@@ -173,6 +176,13 @@ struct Lim { var used: Double; var resetsAt: Date }
 
 func codexFresh(_ u: [String: Any]) -> Int { max(0, int(u["input_tokens"]) - int(u["cached_input_tokens"])) + int(u["output_tokens"]) }
 
+/// % of the context window in use after a turn: that turn's total tokens over the model's window.
+func codexContext(_ info: Any?) -> Double? {
+    guard let info = info as? [String: Any], let size = (info["model_context_window"] as? NSNumber)?.doubleValue, size > 0,
+          let used = ((info["last_token_usage"] as? [String: Any])?["total_tokens"] as? NSNumber)?.doubleValue else { return nil }
+    return max(0, min(100, used / size * 100))
+}
+
 func makeWin(_ l: Lim, now: Date, length: TimeInterval? = nil) -> Win {
     l.resetsAt <= now ? Win(left: 100, resetsAt: l.resetsAt, idle: true, length: length)
                       : Win(left: max(0, min(100, 100 - l.used)), resetsAt: l.resetsAt, idle: false, length: length)
@@ -207,10 +217,12 @@ func codex(home: URL, env: [String: String], now: Date) -> Row {
 
     // Newest account-level rate_limits: last such event of the most recently modified file that has one.
     var found: (rl: [String: Any], at: Date)?
+    var context: (percent: Double, at: Date)?
     for f in files.prefix(30) where found == nil {
         forEachJSONLine(f.url, containing: "rate_limits") { o in
             guard let p = o["payload"] as? [String: Any], p["type"] as? String == "token_count",
                   let rl = p["rate_limits"] as? [String: Any], let ts = isoDate(o["timestamp"]) else { return }
+            if let c = codexContext(p["info"]), context.map({ ts >= $0.at }) ?? true { context = (c, ts) }
             let id = rl["limit_id"] as? String
             guard id == nil || id == "codex" else { return }
             if found == nil || ts >= found!.at { found = (rl, ts) }
@@ -236,6 +248,7 @@ func codex(home: URL, env: [String: String], now: Date) -> Row {
     }
     row.exact = true
     row.asOf = at
+    if let c = context, now.timeIntervalSince(c.at) < contextAge { row.context = c.percent }
     func win(_ e: (Lim, Int)) -> Win { makeWin(e.0, now: now, length: e.1 > 0 ? Double(e.1) * 60 : nil) }
     row.five = five.map(win)
     row.week = week.map(win)
@@ -311,6 +324,19 @@ func teeURL(home: URL) -> URL {
     home.appendingPathComponent("Library/Application Support/Tokko/claude-rate-limits.json")
 }
 
+func contextURL(home: URL) -> URL {
+    home.appendingPathComponent("Library/Application Support/Tokko/claude-context.json")
+}
+
+/// The statusline snapshot's % of context used, while it is recent.
+func claudeContext(home: URL, now: Date) -> Double? {
+    guard let data = try? Data(contentsOf: contextURL(home: home)),
+          let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+          let used = (o["used_percentage"] as? NSNumber)?.doubleValue,
+          let at = epoch(o["written_at"]), now.timeIntervalSince(at) < contextAge else { return nil }
+    return max(0, min(100, used))
+}
+
 /// `live`: raw Claude usage response (see ClaudeOAuth.swift). nil = not asked (tests), or no login. Source order: live, statusline snapshot, estimate.
 func claude(home: URL, env: [String: String], now: Date, live: (() -> Data?)? = nil) -> Row {
     var roots = (env["CLAUDE_CONFIG_DIR"] ?? "").split(separator: ",").map { URL(fileURLWithPath: $0.trimmingCharacters(in: .whitespaces)) }
@@ -339,6 +365,7 @@ func claude(home: URL, env: [String: String], now: Date, live: (() -> Data?)? = 
             let start = f.resetsAt.addingTimeInterval(-fiveHours)
             row.tokens = events.filter { $0.ts >= start }.reduce(0) { $0 + $1.tokens }
         }
+        row.context = claudeContext(home: home, now: now)
         return row
     }
 
@@ -351,6 +378,7 @@ func claude(home: URL, env: [String: String], now: Date, live: (() -> Data?)? = 
     } else {
         row.five = Win(left: nil, resetsAt: nil, idle: true)
     }
+    row.context = claudeContext(home: home, now: now)
     return row
 }
 
@@ -395,7 +423,7 @@ func collectAll(now: Date = Date(), env: [String: String] = ProcessInfo.processI
         ("Codex", { codex(home: home, env: env, now: now) }),
         ("Gemini CLI", { gemini(home: home, env: env, now: now) }),
         ("Cursor", { cursor(home: home, env: env, now: now) }),
-        ("Copilot", { copilot(now: now) }),
+        ("Copilot", { copilot(home: home, now: now) }),
         ("Grok", { grok(home: home, now: now) }),
     ]
     return sortRows(collectors.filter { !hidden.contains($0.0) }.compactMap { $0.1() })

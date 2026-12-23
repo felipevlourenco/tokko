@@ -367,7 +367,7 @@ extension CollectorsTests {
          "completions":{"percent_remaining":27.9,"unlimited":false,"has_quota":true},
          "premium_interactions":{"percent_remaining":0.0,"unlimited":false,"has_quota":false}}}
         """#
-        let r = try XCTUnwrap(copilot(now: now) { Data(json.utf8) })
+        let r = try XCTUnwrap(copilot(home: home, now: now) { Data(json.utf8) })
         XCTAssertTrue(r.exact)
         XCTAssertEqual(r.plan, "individual")
         XCTAssertEqual([r.fiveLabel, r.weekLabel], ["completions", "chat"])   // tightest first; premium has no quota

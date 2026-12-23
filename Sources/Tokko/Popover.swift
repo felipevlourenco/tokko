@@ -57,6 +57,7 @@ struct PopoverView: View {
     var scrolls = true
     var history: [UsageSample] = []
     var showHistory = true
+    var showContext = true
 
     var body: some View {
         let agents = AgentEntry.roster(readings: rows, hidden: hidden)
@@ -119,7 +120,7 @@ struct PopoverView: View {
                 if agent.id != agents.first?.id {
                     Divider().padding(.leading, 35)
                 }
-                AgentView(entry: agent, updatedAt: updatedAt, showUsed: showUsed, history: history, showHistory: showHistory)
+                AgentView(entry: agent, updatedAt: updatedAt, showUsed: showUsed, history: history, showHistory: showHistory, showContext: showContext)
                     .padding(.vertical, 9)
             }
         }
@@ -175,6 +176,7 @@ private struct AgentView: View {
     var showUsed = false
     var history: [UsageSample] = []
     var showHistory = true
+    var showContext = true
     @State private var setupMessage: String?
     @State private var expanded = false
 
@@ -199,6 +201,9 @@ private struct AgentView: View {
             if let row = entry.reading, let updatedAt {
                 if row.five != nil || row.week != nil {
                     windows(row, now: updatedAt)
+                }
+                if showContext, let used = row.context {
+                    contextGauge(used)
                 }
                 if canExpand && expanded {
                     chart(row, now: updatedAt)
@@ -285,6 +290,30 @@ private struct AgentView: View {
         .frame(width: 27, height: 27)
         .background(monochrome ? Color.primary.opacity(0.08) : style.tint.opacity(0.17), in: RoundedRectangle(cornerRadius: 7))
         .accessibilityHidden(true)
+    }
+
+    /// Fills as the session's context does, whatever the quota bars are set to show.
+    private func contextGauge(_ used: Double) -> some View {
+        let left = 100 - used
+        return HStack(spacing: 8) {
+            Text("Session context").fixedSize()
+            GeometryReader { geometry in
+                Capsule()
+                    .fill(.primary.opacity(0.12))
+                    .overlay(alignment: .leading) {
+                        Capsule()
+                            .fill(left <= lowLeft ? Color.red : left <= 40 ? Color.orange : Color.green)
+                            .frame(width: geometry.size.width * used / 100)
+                    }
+            }
+            .frame(height: 5)
+            .accessibilityHidden(true)
+            Text("\(Int(used.rounded()))% full").monospacedDigit().fixedSize()
+        }
+        .font(.caption2)
+        .foregroundStyle(.secondary)
+        .padding(.leading, 35)
+        .help("How full the most recently active session’s context window is")
     }
 
     @ViewBuilder private func chart(_ row: Row, now: Date) -> some View {

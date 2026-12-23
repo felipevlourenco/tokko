@@ -36,8 +36,32 @@ func parseCopilotUsage(_ data: Data, now: Date) -> Row? {
 private let copilotLock = NSLock()
 nonisolated(unsafe) private var copilotCache: (at: Date, row: Row)?
 
-/// nil when `gh` or Copilot is not available. Cached 5 min (a failed call keeps the last good row).
-func copilot(now: Date, fetch: (() -> Data?)? = nil) -> Row? {
+/// % of the prompt limit used by the last main-chat call of a Copilot CLI session active within `contextAge`.
+/// Chats in editors write no such log.
+func copilotContext(home: URL, now: Date) -> Double? {
+    let dir = home.appendingPathComponent(".copilot/session-state")
+    guard let newest = recentFiles(under: dir, since: now.addingTimeInterval(-contextAge), prefix: "events").first else { return nil }
+    var last: (percent: Double, at: Date)?
+    forEachJSONLine(newest.url, containing: "session.usage_record") { o in
+        guard o["type"] as? String == "session.usage_record", let at = isoDate(o["timestamp"]),
+              let u = (o["data"] as? [String: Any])?["usage"] as? [String: Any],
+              u["interactionType"] as? String == "conversation-agent",   // not a subagent's or a side call's prompt
+              let used = (u["inputTokens"] as? NSNumber)?.doubleValue,
+              let limit = (u["maxPromptTokens"] as? NSNumber)?.doubleValue, limit > 0 else { return }
+        last = (max(0, min(100, used / limit * 100)), at)
+    }
+    return last.flatMap { now.timeIntervalSince($0.at) < contextAge ? $0.percent : nil }
+}
+
+/// nil when `gh` or Copilot is not available. The context is read every time, the quota is cached.
+func copilot(home: URL, now: Date, fetch: (() -> Data?)? = nil) -> Row? {
+    guard var row = copilotQuota(now: now, fetch: fetch) else { return nil }
+    row.context = copilotContext(home: home, now: now)
+    return row
+}
+
+/// Cached 5 min (a failed call keeps the last good row).
+private func copilotQuota(now: Date, fetch: (() -> Data?)?) -> Row? {
     copilotLock.lock(); defer { copilotLock.unlock() }
     if fetch == nil, let c = copilotCache, now.timeIntervalSince(c.at) < 300 { return c.row }
     guard let data = (fetch ?? copilotFetch)(), let row = parseCopilotUsage(data, now: now) else { return copilotCache?.row }

@@ -20,6 +20,8 @@ final class Settings: ObservableObject {
     /// Off = no usage history is saved, and none is kept.
     @Published var historyChart: Bool { didSet { defaults.set(historyChart, forKey: "historyChart") } }
 
+    @Published var contextGauge: Bool { didSet { defaults.set(contextGauge, forKey: "contextGauge") } }
+
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         showUsed = defaults.bool(forKey: "showUsed")
@@ -27,6 +29,7 @@ final class Settings: ObservableObject {
         hidden = Set(defaults.stringArray(forKey: "hiddenAgents") ?? [])
         pinned = defaults.string(forKey: "pinnedAgent")
         historyChart = defaults.object(forKey: "historyChart") as? Bool ?? true
+        contextGauge = defaults.object(forKey: "contextGauge") as? Bool ?? true
     }
 
     func isShown(_ agent: String) -> Bool { !hidden.contains(agent) }

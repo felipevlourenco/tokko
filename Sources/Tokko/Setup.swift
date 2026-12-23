@@ -4,7 +4,7 @@ import Foundation
 /// The script is embedded so a downloaded .app needs no repo checkout.
 let teeScript = """
 #!/bin/bash
-# Tokko: keeps only rate_limits from Claude Code's statusline JSON. Extra args = original statusline command.
+# Tokko: keeps only rate_limits and the context % from Claude Code's statusline JSON. Extra args = original statusline command.
 in=$(cat)
 dir="$HOME/Library/Application Support/Tokko"
 out=$(printf '%s' "$in" | jq -c 'select(.rate_limits != null) | {written_at: (now | floor), rate_limits}' 2>/dev/null)
@@ -12,11 +12,24 @@ if [ -n "$out" ]; then
   umask 077
   mkdir -p "$dir" && tmp=$(mktemp "$dir/.tmp.XXXXXX") && printf '%s\\n' "$out" > "$tmp" && mv "$tmp" "$dir/claude-rate-limits.json"
 fi
+ctx=$(printf '%s' "$in" | jq -c 'select(.context_window.used_percentage != null) | {written_at: (now | floor), used_percentage: .context_window.used_percentage}' 2>/dev/null)
+if [ -n "$ctx" ]; then
+  umask 077
+  mkdir -p "$dir" && tmp=$(mktemp "$dir/.tmp.XXXXXX") && printf '%s\\n' "$ctx" > "$tmp" && mv "$tmp" "$dir/claude-context.json"
+fi
 [ $# -gt 0 ] && printf '%s' "$in" | /bin/sh -c "$*"
 exit 0
 """
 
 func shq(_ s: String) -> String { "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" }
+
+/// Brings an already installed script up to date with this version of the app. Installs nothing.
+func refreshClaudeHook(home: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    let script = home.appendingPathComponent("Library/Application Support/Tokko/statusline-tee.sh")
+    guard let installed = try? String(contentsOf: script, encoding: .utf8), installed != teeScript else { return }
+    // Written in place: an atomic write would replace the file and drop its executable bit.
+    try? teeScript.write(to: script, atomically: false, encoding: .utf8)
+}
 
 /// Returns nil on success (or already installed), else an error message.
 func enableClaudeHook(home: URL = FileManager.default.homeDirectoryForCurrentUser) -> String? {

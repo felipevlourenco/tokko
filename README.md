@@ -60,7 +60,7 @@ Claude Code only hands its percentage to a *statusline command*, so Tokko needs 
 1. Open the popover and click **Enable exact %** on the Claude Code card.
 2. Start a new Claude Code session and send one message. The card switches from `estimate` to `exact` within 30 s.
 
-The button installs a script in `~/Library/Application Support/Tokko/` and points `statusLine` in `~/.claude/settings.json` at it. If you already have a statusline, it is kept: the script passes everything through and your statusline's output is unchanged. A backup is saved as `settings.json.tokko-backup`. The script needs `jq` (preinstalled on macOS), stores only `rate_limits` and a timestamp (mode 600), and only Pro and Max plans send `rate_limits`.
+The button installs a script in `~/Library/Application Support/Tokko/` and points `statusLine` in `~/.claude/settings.json` at it. If you already have a statusline, it is kept: the script passes everything through and your statusline's output is unchanged. A backup is saved as `settings.json.tokko-backup`. The script needs `jq` (preinstalled on macOS), stores only `rate_limits`, the context window's used percentage and timestamps (mode 600), and only Pro and Max plans send `rate_limits`.
 
 <details>
 <summary>Prefer to set it up by hand?</summary>
@@ -79,6 +79,7 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 
 - **% left** is the share of the plan's window not yet used. A card's headline is the lowest of its windows. Agents publish percentages, not token capacities, so Tokko does not invent a "tokens left" count.
 - **At this pace, out in N** appears under a window that would run out before it resets, going by the average pace since it started. It stays hidden in the first tenth of a window.
+- **Session context** shows how full the context window of a session active in the last 30 minutes is. Codex comes from its session logs, Cursor from its local database, and Copilot from the Copilot CLI's session logs (chats in editors leave none). Claude comes from Claude Code's statusline (see [below](#claude-code-exact-)), so it needs that hook and a Claude Code that runs statuslines, such as the terminal; without it nothing is shown rather than a guess. Hide the gauge with **Session context gauge** in Settings.
 - **fresh tokens** is secondary: Claude `input + output + cache creation`, Codex `(input − cached) + output`. Cache reads are excluded, so it will not match `ccusage`.
 - **exact** means the percentage comes straight from the agent. **estimate** means no percentage is available.
 - **idle** means the window's reset time has passed, so 100 % is left until your next message.
@@ -112,7 +113,6 @@ The third network use is the update check: Sparkle downloads `appcast.xml` from 
 - The Claude estimate uses 5 h blocks like `ccusage` (UTC hour floor, 10 h look-back); unbroken activity longer than 10 h can place the block start wrong. It is a community approximation, not Anthropic's rule.
 - Tokko polls every 30 s and again whenever the popover opens.
 - If the menu bar item is not visible, the bar may be full (notch, many items): macOS hides what does not fit. With menu bar auto-hide on, the bar can hide while the popover is open (a known `MenuBarExtra` quirk).
-- Not included: a context-window gauge.
 
 ## Build from source
 
