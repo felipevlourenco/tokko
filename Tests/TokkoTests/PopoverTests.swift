@@ -59,12 +59,15 @@ final class PopoverTests: XCTestCase {
         XCTAssertTrue(s.isShown("Codex"))
         XCTAssertTrue(s.historyChart)
         s.historyChart = false
+        XCTAssertTrue(s.contextGauge)
+        s.contextGauge = false
         s.showUsed = true
         s.pinned = "Codex"
         s.setShown("Codex", false)
         let again = Settings(defaults: d)
         XCTAssertTrue(again.showUsed)
         XCTAssertFalse(again.historyChart)
+        XCTAssertFalse(again.contextGauge)
         XCTAssertEqual(again.pinned, "Codex")
         again.pinned = nil
         XCTAssertNil(Settings(defaults: d).pinned)

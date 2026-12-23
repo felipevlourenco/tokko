@@ -134,7 +134,8 @@ struct PopoverRoot: View {
             showUsed: settings.showUsed,
             hidden: settings.hidden,
             history: store.history,
-            showHistory: settings.historyChart
+            showHistory: settings.historyChart,
+            showContext: settings.contextGauge
         )
     }
 }
@@ -164,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var titleWatch: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        refreshClaudeHook()
         let host = NSHostingController(rootView: PopoverRoot(store: store, settings: settings))
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
@@ -244,6 +246,9 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Usage history chart", isOn: $settings.historyChart)
                 Text("Click a card to see its last 7 days. Turning this off stops saving and deletes what was saved.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Session context gauge", isOn: $settings.contextGauge)
+                Text("How full a session used in the last 30 minutes is.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Menu bar shows", selection: $settings.pinned) {
                     Text("Lowest across agents").tag(String?.none)

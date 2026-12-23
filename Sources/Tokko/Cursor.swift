@@ -50,8 +50,36 @@ func parseCursorUsage(_ data: Data, now: Date) -> Row? {
 private let cursorLock = NSLock()
 nonisolated(unsafe) private var cursorCache: (at: Date, row: Row)?
 
-/// nil when Cursor was never used here. Cached 5 min so the 30 s poll does not hit the server each time.
+/// % of context used by the chat updated most recently, if within `contextAge`. Selects only the two numbers.
+func cursorContext(db: URL, now: Date) -> Double? {
+    // Parsing every chat is not free: skip it while Cursor is not writing to its database.
+    let touched = [db.path, db.path + "-wal"].compactMap { try? FileManager.default.attributesOfItem(atPath: $0)[.modificationDate] as? Date }
+    guard let last = touched.max(), now.timeIntervalSince(last) < contextAge else { return nil }
+    var h: OpaquePointer?
+    guard sqlite3_open_v2(db.path, &h, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else { sqlite3_close(h); return nil }
+    defer { sqlite3_close(h) }
+    let sql = """
+        SELECT json_extract(value, '$.contextUsagePercent'), json_extract(value, '$.lastUpdatedAt') FROM cursorDiskKV
+        WHERE key >= 'composerData:' AND key < 'composerData;' AND json_valid(value)
+          AND json_extract(value, '$.contextUsagePercent') IS NOT NULL ORDER BY 2 DESC LIMIT 1
+        """
+    var st: OpaquePointer?
+    guard sqlite3_prepare_v2(h, sql, -1, &st, nil) == SQLITE_OK else { return nil }
+    defer { sqlite3_finalize(st) }
+    guard sqlite3_step(st) == SQLITE_ROW, let at = epoch(NSNumber(value: sqlite3_column_double(st, 1))),
+          now.timeIntervalSince(at) < contextAge else { return nil }
+    return max(0, min(100, sqlite3_column_double(st, 0)))
+}
+
+/// nil when Cursor was never used here. The context is read every time, the quota is cached.
 func cursor(home: URL, env: [String: String], now: Date, fetch: ((String) -> Data?)? = nil) -> Row? {
+    guard var row = cursorQuota(home: home, now: now, fetch: fetch) else { return nil }
+    row.context = cursorContext(db: cursorDBURL(home: home), now: now)
+    return row
+}
+
+/// Cached 5 min so the 30 s poll does not hit the server each time.
+private func cursorQuota(home: URL, now: Date, fetch: ((String) -> Data?)?) -> Row? {
     let db = cursorDBURL(home: home)
     guard FileManager.default.fileExists(atPath: db.path) else { return nil }
     cursorLock.lock(); defer { cursorLock.unlock() }
