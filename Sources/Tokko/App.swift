@@ -153,7 +153,7 @@ func menuBarImage(_ agent: String?) -> NSImage? {
     return logo
 }
 
-/// Menu bar item: left click toggles the popover, right click opens the Settings / About menu.
+/// Menu bar item: left click toggles the popover, right click opens the Settings / Quit menu.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = Settings()
@@ -204,7 +204,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.performClose(nil)
         let menu = NSMenu()
         menu.addItem(withTitle: "Settings…", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "About Tokko", action: #selector(openAbout), keyEquivalent: "").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Tokko", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
@@ -224,68 +223,103 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
     }
-
-    @objc private func openAbout() {
-        NSApp.activate(ignoringOtherApps: true)
-        let credits = NSMutableAttributedString(string: "Usage meter for AI coding agents.\n", attributes: [.font: NSFont.systemFont(ofSize: 11)])
-        credits.append(NSAttributedString(string: "github.com/felipevlourenco/tokko", attributes: [
-            .font: NSFont.systemFont(ofSize: 11), .link: URL(string: "https://github.com/felipevlourenco/tokko")!]))
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
-    }
 }
 
 struct SettingsView: View {
     @ObservedObject var settings: Settings
     let updates: Updates?
+    @State var tab = "General"
 
     var body: some View {
-        Form {
-            Section("Display") {
-                Toggle("Show % used instead of % left", isOn: $settings.showUsed)
-                Text(settings.showUsed ? "Example: 22% used, bars fill as you use more." : "Example: 78% left, bars drain as you use more.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Usage history chart", isOn: $settings.historyChart)
-                Text("Click a card to see its last 7 days. Turning this off stops saving and deletes what was saved.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Toggle("Session context gauge", isOn: $settings.contextGauge)
-                Text("How full a session used in the last 30 minutes is.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Picker("Menu bar shows", selection: $settings.pinned) {
-                    Text("Lowest across agents").tag(String?.none)
-                    // Gemini CLI reports no quota %, so there is nothing to pin.
-                    ForEach(trackableAgents.filter { $0 != Agent.gemini.rawValue }, id: \.self) { name in
-                        Text(name).tag(String?.some(name))
-                    }
-                }
-                Text("A pinned agent that is hidden or has no data falls back to the lowest.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Notifications") {
-                Toggle("Notify when a limit is low, running out or reset", isOn: $settings.notify)
-                Picker("Low at", selection: $settings.lowLevel) {
-                    ForEach(lowLevels, id: \.self) { level in
-                        Text(settings.showUsed ? "\(fmtUsed(level)) used" : "\(fmtPct(level)) left").tag(level)
-                    }
-                }
-                Text("Bars turn red at this level. Notifies once per window at it, or when it would run out within 1 h at your current pace. Allow Tokko in System Settings → Notifications.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Agents") {
-                ForEach(trackableAgents, id: \.self) { name in
-                    Toggle(name, isOn: Binding(get: { settings.isShown(name) }, set: { settings.setShown(name, $0) }))
-                }
-                Text("Hidden agents are not read or queried at all.").font(.caption).foregroundStyle(.secondary)
-            }
-            Section("Updates") {
-                Button("Check for Updates…") { updates?.checkForUpdates() }
-                    .disabled(updates == nil)
-                if updates == nil {
-                    Text("Only available in the released app.").font(.caption).foregroundStyle(.secondary)
-                }
-            }
+        TabView(selection: $tab) {
+            page("General") { general }
+            page("Alerts") { alerts }
+            page("Agents") { agents }
+            page("About") { about }
         }
-        .formStyle(.grouped)
-        .frame(width: 380)
+        .padding(.top, 12)
+        .frame(width: 420)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func page(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        Form(content: content)
+            .formStyle(.grouped)
+            .tabItem { Text(title) }
+            .tag(title)
+    }
+
+    // A second Text in a control's label is its description, shown under the title.
+    @ViewBuilder private var general: some View {
+        Toggle(isOn: $settings.showUsed) {
+            Text("Show % used instead of % left")
+            Text(settings.showUsed ? "Example: 22% used, bars fill as you use more." : "Example: 78% left, bars drain as you use more.")
+        }
+        Toggle(isOn: $settings.historyChart) {
+            Text("Usage history chart")
+            Text("Click a card to see its last 7 days. Turning this off stops saving and deletes what was saved.")
+        }
+        Toggle(isOn: $settings.contextGauge) {
+            Text("Session context gauge")
+            Text("How full a session used in the last 30 minutes is.")
+        }
+        Picker(selection: $settings.pinned) {
+            Text("Lowest across agents").tag(String?.none)
+            // Gemini CLI reports no quota %, so there is nothing to pin.
+            ForEach(trackableAgents.filter { $0 != Agent.gemini.rawValue }, id: \.self) { name in
+                Text(name).tag(String?.some(name))
+            }
+        } label: {
+            Text("Menu bar shows")
+            Text("Falls back to the lowest if it has no data.")
+        }
+    }
+
+    @ViewBuilder private var alerts: some View {
+        Toggle(isOn: $settings.notify) {
+            Text("Notifications")
+            Text("When a limit is low, would run out within 1 h at your current pace, or resets. Once per window. Allow Tokko in System Settings → Notifications.")
+        }
+        Picker(selection: $settings.lowLevel) {
+            ForEach(lowLevels, id: \.self) { level in
+                Text(settings.showUsed ? "\(fmtUsed(level)) used" : "\(fmtPct(level)) left").tag(level)
+            }
+        } label: {
+            Text("Low at")
+            Text("Bars turn red at this level.")
+        }
+    }
+
+    @ViewBuilder private var agents: some View {
+        Section {
+            ForEach(trackableAgents, id: \.self) { name in
+                Toggle(name, isOn: Binding(get: { settings.isShown(name) }, set: { settings.setShown(name, $0) }))
+            }
+        } footer: {
+            Text("Hidden agents are not read or queried at all.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder private var about: some View {
+        VStack(spacing: 6) {
+            Image(nsImage: NSApplication.shared.applicationIconImage)
+                .resizable()
+                .frame(width: 64, height: 64)
+                .accessibilityHidden(true)
+            Text("Tokko").font(.title2.weight(.semibold))
+            Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")")
+                .foregroundStyle(.secondary)
+            Text("Usage meter for AI coding agents.")
+            Link("github.com/felipevlourenco/tokko", destination: URL(string: "https://github.com/felipevlourenco/tokko")!)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+        LabeledContent {
+            Button("Check for Updates…") { updates?.checkForUpdates() }
+                .disabled(updates == nil)
+        } label: {
+            Text("Updates")
+            if updates == nil { Text("Only available in the released app.") }
+        }
     }
 }

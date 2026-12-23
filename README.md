@@ -19,7 +19,7 @@
   <img src="docs/popover.png" alt="Tokko popover with one card per agent" width="384">
 </p>
 
-The menu bar shows the **lowest `% left`** across your agents, next to that agent's icon, so one glance tells you what you are about to run out of. To always show one agent instead, pick it in Settings (right-click the menu bar icon). Click it for one card per agent, with each window's remaining quota and when it resets.
+The menu bar shows the **lowest `% left`** across your agents, next to that agent's icon, so one glance tells you what you are about to run out of. To always show one agent instead, pick it in Settings → General (right-click the menu bar icon). Settings has General, Alerts, Agents and About tabs. Click it for one card per agent, with each window's remaining quota and when it resets.
 
 ## Supported agents
 
@@ -92,7 +92,7 @@ Click a card to chart the last 7 days of its longest window; at least 6 hours of
 
 ## Notifications
 
-Tokko sends a macOS notification when a window reaches the low level (15% left, or 10% or 25% if you pick that in Settings; the bars turn red at the same level), and another when that window resets. It also warns when, at the average pace since the window started, it would run out within 1 hour (not in the first tenth of a window, and not from readings older than 30 minutes). Each fires once per window, only for exact readings of agents that are not hidden. Turn them off in Settings (right-click the menu bar icon).
+Tokko sends a macOS notification when a window reaches the low level (15% left, or 10% or 25% if you pick that in Settings; the bars turn red at the same level), and another when that window resets. It also warns when, at the average pace since the window started, it would run out within 1 hour (not in the first tenth of a window, and not from readings older than 30 minutes). Each fires once per window, only for exact readings of agents that are not hidden. Turn them off in Settings → Alerts.
 
 ## Privacy
 
