@@ -84,6 +84,10 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 - **idle** means the window's reset time has passed, so 100 % is left until your next message.
 - **Sampled N ago** appears when the data is older than 2 minutes. Limits are shared with other surfaces (claude.ai, other machines) that leave no local file, so a percentage can lag behind reality.
 
+## History
+
+Click a card to chart the last 7 days of its longest window; at least 6 hours of data are needed. Tokko starts collecting when you install the version that has this, and only while it is running. Turning **Usage history chart** off in Settings stops saving and deletes what was saved.
+
 ## Notifications
 
 Tokko sends a macOS notification when a window reaches 15% left, and another when that window resets. Each fires once per window, only for exact readings of agents that are not hidden. Turn them off in Settings (right-click the menu bar icon).
@@ -95,6 +99,8 @@ Tokko reads local files only, with two exceptions whose quotas live on the vendo
 - **Cursor:** reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. If the login has expired, the card says to open Cursor once.
 - **Claude:** reads Claude Code's login from the Keychain (`Claude Code-credentials`, via `security`, so macOS may ask once) and calls `api.anthropic.com/api/oauth/usage`. Includes chat usage. No login or a failed call falls back to the statusline snapshot, then the transcript estimate.
 - **Copilot:** asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`.
+
+For the 7-day chart, Tokko saves `~/Library/Application Support/Tokko/history.json` (mode 600): agent name, window, percentage and time, at most one point per hour, deleted after 7 days. It never leaves your Mac.
 
 Tokens are never stored or logged, go only to those hosts, and are used at most every 5 minutes. Nothing is called if the agent is not installed or signed in. Both endpoints are undocumented and may change.
 

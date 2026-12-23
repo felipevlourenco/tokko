@@ -36,7 +36,8 @@ enum Entry {
 @MainActor
 func snapshot(to path: String, used: Bool = false) {
     let now = Date()
-    let view = PopoverView(rows: collectAll(now: now), updatedAt: now, showUsed: used, showQuit: false, scrolls: false)
+    let view = PopoverView(rows: collectAll(now: now), updatedAt: now, showUsed: used, showQuit: false, scrolls: false,
+                           history: loadHistory(historyURL()))
         .background(Color(nsColor: .windowBackgroundColor))
         .environment(\.colorScheme, .light)
     let r = ImageRenderer(content: view)
@@ -59,17 +60,22 @@ final class Store: ObservableObject {
 
     @Published private(set) var reading: Reading?
     @Published private(set) var isRefreshing = false
+    @Published private(set) var history = loadHistory(historyURL())
     private let settings: Settings
     private var timer: Timer?
     private var hiddenWatch: AnyCancellable?
     private let notifier = Notifier()
     private var notifyWatch: AnyCancellable?
+    private var historyWatch: AnyCancellable?
 
     init(settings: Settings) {
         self.settings = settings
         // Asks for permission at launch, and again when the setting is turned on.
         notifyWatch = settings.$notify.removeDuplicates().sink { [notifier] on in
             if on { Task { @MainActor in notifier.authorize() } }
+        }
+        historyWatch = settings.$historyChart.removeDuplicates().sink { [weak self] on in
+            if !on { Task { @MainActor in self?.forgetHistory() } }
         }
         refresh()
         // ponytail: plain 30 s poll; add FSEvents / an offset cache only if one pass takes >1 s.
@@ -93,11 +99,24 @@ final class Store: ObservableObject {
         Task {
             let r = await collection.value
             if hidden == settings.hidden {   // else a newer pass is in flight
+                if settings.historyChart { record(r) }
                 reading = r
                 notifier.check(r.rows, settings: settings, now: r.updatedAt)
             }
             isRefreshing = false
         }
+    }
+
+    private func record(_ reading: Reading) {
+        let samples = addSamples(reading.rows, to: history, now: reading.updatedAt)
+        guard samples != history else { return }
+        history = samples
+        saveHistory(samples, to: historyURL())
+    }
+
+    private func forgetHistory() {
+        history = []
+        try? FileManager.default.removeItem(at: historyURL())
     }
 }
 
@@ -113,7 +132,9 @@ struct PopoverRoot: View {
             isRefreshing: store.isRefreshing,
             refresh: { store.refresh() },
             showUsed: settings.showUsed,
-            hidden: settings.hidden
+            hidden: settings.hidden,
+            history: store.history,
+            showHistory: settings.historyChart
         )
     }
 }
@@ -220,6 +241,9 @@ struct SettingsView: View {
             Section("Display") {
                 Toggle("Show % used instead of % left", isOn: $settings.showUsed)
                 Text(settings.showUsed ? "Example: 22% used, bars fill as you use more." : "Example: 78% left, bars drain as you use more.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Toggle("Usage history chart", isOn: $settings.historyChart)
+                Text("Click a card to see its last 7 days. Turning this off stops saving and deletes what was saved.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Menu bar shows", selection: $settings.pinned) {
                     Text("Lowest across agents").tag(String?.none)
