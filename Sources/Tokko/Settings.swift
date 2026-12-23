@@ -14,6 +14,9 @@ final class Settings: ObservableObject {
 
     @Published var notify: Bool { didSet { defaults.set(notify, forKey: "notify") } }
 
+    /// One of `lowLevels`; read everywhere else as `lowLeft`.
+    @Published var lowLevel: Double { didSet { defaults.set(lowLevel, forKey: "lowLeft") } }
+
     /// Agent the menu bar always shows; nil = whichever has the least left.
     @Published var pinned: String? { didSet { defaults.set(pinned, forKey: "pinnedAgent") } }
 
@@ -26,6 +29,7 @@ final class Settings: ObservableObject {
         self.defaults = defaults
         showUsed = defaults.bool(forKey: "showUsed")
         notify = defaults.object(forKey: "notify") as? Bool ?? true
+        lowLevel = defaults.object(forKey: "lowLeft") as? Double ?? 15
         hidden = Set(defaults.stringArray(forKey: "hiddenAgents") ?? [])
         pinned = defaults.string(forKey: "pinnedAgent")
         historyChart = defaults.object(forKey: "historyChart") as? Bool ?? true

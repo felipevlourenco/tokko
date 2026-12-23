@@ -1,8 +1,10 @@
 import Foundation
 import UserNotifications
 
+/// The levels offered in Settings, in % left, lowest first.
+let lowLevels: [Double] = [10, 15, 25]
 /// % left at which a window counts as low (the popover's bar turns red at the same point).
-let lowLeft = 15.0
+var lowLeft: Double { UserDefaults.standard.object(forKey: "lowLeft") as? Double ?? 15 }
 
 /// A window forecast to run out sooner than this gets its own warning.
 let runOutWarning: TimeInterval = 3600
@@ -15,7 +17,7 @@ struct Notice: Equatable {
 
 /// Which notifications a new reading calls for. `warned` maps "agent|window" to the reset time
 /// (epoch seconds, 0 = unknown) of the window already warned about, so each one is announced once.
-func notices(_ rows: [Row], warned: inout [String: Double], used: Bool = false, now: Date) -> [Notice] {
+func notices(_ rows: [Row], warned: inout [String: Double], used: Bool = false, low: Double = lowLeft, now: Date) -> [Notice] {
     var out: [Notice] = []
     for row in rows where row.exact {
         for (label, window) in [(row.fiveLabel, row.five), (row.weekLabel, row.week)] {
@@ -35,7 +37,7 @@ func notices(_ rows: [Row], warned: inout [String: Double], used: Bool = false, 
             // A clearly later reset time means this is a different window (10 min absorbs jitter).
             let isNewWindow = previous.map { $0 > 0 && reset > $0 + 600 } ?? false
 
-            if left <= lowLeft && !window.idle {
+            if left <= low && !window.idle {
                 guard previous == nil || isNewWindow else { continue }
                 warned[key] = reset
                 var body = "\(used ? "\(fmtUsed(left)) used" : "\(fmtPct(left)) left") in the \(label) window."
@@ -44,7 +46,8 @@ func notices(_ rows: [Row], warned: inout [String: Double], used: Bool = false, 
             } else if let previous {
                 // Before the reset time, a higher number can just be an older fallback source: stay quiet.
                 let over = window.idle || isNewWindow
-                    || (previous > 0 ? now.timeIntervalSince1970 >= previous : left > lowLeft)
+                    // With no reset time, only a level above every choice counts: changing the setting is not a reset.
+                    || (previous > 0 ? now.timeIntervalSince1970 >= previous : left > lowLevels.last!)
                 guard over else { continue }
                 warned[key] = nil
                 out.append(Notice(id: key, title: "\(row.agent) has reset", body: "The \(label) window is available again."))

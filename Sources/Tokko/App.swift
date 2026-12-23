@@ -262,7 +262,12 @@ struct SettingsView: View {
             }
             Section("Notifications") {
                 Toggle("Notify when a limit is low, running out or reset", isOn: $settings.notify)
-                Text("Once per window, at \(settings.showUsed ? "\(fmtUsed(lowLeft)) used" : "\(fmtPct(lowLeft)) left"), or when it would run out within 1 h at your current pace. Allow Tokko in System Settings → Notifications.")
+                Picker("Low at", selection: $settings.lowLevel) {
+                    ForEach(lowLevels, id: \.self) { level in
+                        Text(settings.showUsed ? "\(fmtUsed(level)) used" : "\(fmtPct(level)) left").tag(level)
+                    }
+                }
+                Text("Bars turn red at this level. Notifies once per window at it, or when it would run out within 1 h at your current pace. Allow Tokko in System Settings → Notifications.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Agents") {
