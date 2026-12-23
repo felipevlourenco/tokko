@@ -261,8 +261,8 @@ struct SettingsView: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Notifications") {
-                Toggle("Notify when a limit is low or resets", isOn: $settings.notify)
-                Text("Once per window, at \(settings.showUsed ? "\(fmtUsed(lowLeft)) used" : "\(fmtPct(lowLeft)) left"). Allow Tokko in System Settings → Notifications.")
+                Toggle("Notify when a limit is low, running out or reset", isOn: $settings.notify)
+                Text("Once per window, at \(settings.showUsed ? "\(fmtUsed(lowLeft)) used" : "\(fmtPct(lowLeft)) left"), or when it would run out within 1 h at your current pace. Allow Tokko in System Settings → Notifications.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Agents") {
