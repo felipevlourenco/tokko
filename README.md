@@ -5,7 +5,7 @@
 <h1 align="center">Tokko</h1>
 
 <p align="center">
-  See how much of your AI coding agents' rate limits is left, right from the macOS menu bar.
+  See how much of your AI coding agents' rate limits is left, right from the macOS menu bar or a desktop widget.
 </p>
 
 <p align="center">
@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/popover.png" alt="Tokko popover with one card per agent" width="384">
+  <img src="docs/popover.png" alt="Tokko popover with one card per agent and the one to use on top" width="384">
 </p>
 
 The menu bar shows the **lowest `% left`** across your agents, next to that agent's icon, so one glance tells you what you are about to run out of. To always show one agent instead, pick it in Settings → General (right-click the menu bar icon). Settings has General, Alerts, Agents and About tabs. Click it for one card per agent, with each window's remaining quota and when it resets.
@@ -47,11 +47,11 @@ If Homebrew says the tap is untrusted, run `brew trust felipevlourenco/tokko` fi
 **Download**
 
 1. Get `Tokko-<version>.dmg` from the [latest release](https://github.com/felipevlourenco/tokko/releases/latest) (a `.zip` is there too).
-2. Open it, drag `Tokko` to Applications and open it. A gauge icon appears in the menu bar.
+2. Open it, drag `Tokko` to Applications and open it. Tokko appears in the menu bar.
 
-Needs macOS 13 or later. The app is signed with a Developer ID and notarized by Apple. Tick **Open at login** in the popover to start it with your Mac; **Quit** is there too.
+Needs macOS 13 or later (14 for the desktop widget). The app is signed with a Developer ID and notarized by Apple. Tick **Open at login** in the popover to start it with your Mac; **Quit** is there too.
 
-**Updates:** the app checks for new versions on its own (via [Sparkle](https://sparkle-project.org)) and asks before installing; the ⬇ button in the popover checks right away. Updates are signed, and Sparkle refuses any archive that doesn't match the key built into the app. Homebrew users can also run `brew upgrade --cask tokko`.
+**Updates:** the app checks for new versions on its own (via [Sparkle](https://sparkle-project.org)) and asks before installing; **Settings → About → Check for Updates** checks right away. Updates are signed, and Sparkle refuses any archive that doesn't match the key built into the app. Homebrew users can also run `brew upgrade --cask tokko`.
 
 ## Claude Code: exact %
 
@@ -86,6 +86,14 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 - **idle** means the window's reset time has passed, so 100 % is left until your next message.
 - **Sampled N ago** appears when the data is older than 2 minutes. Limits are shared with other surfaces (claude.ai, other machines) that leave no local file, so a percentage can lag behind reality.
 
+## Desktop widget
+
+<p align="center">
+  <img src="docs/widgets.png" alt="Small, medium and large Tokko widgets" width="720">
+</p>
+
+On macOS 14 or later, right-click the desktop, choose **Edit Widgets** and search for Tokko. The small size shows the menu bar's agent, the medium size up to four agents and the large size up to five, each with its windows and reset times. Only exact readings appear. Tokko has to be running: after 45 minutes without it, the widget says its data is old. macOS decides how often a widget may redraw, so it can lag behind the popover.
+
 ## History
 
 Click a card to chart the last 7 days of its longest window; at least 6 hours of data are needed. Tokko starts collecting when you install the version that has this, and only while it is running. Turning **Usage history chart** off in Settings stops saving and deletes what was saved.
@@ -96,11 +104,13 @@ Tokko sends a macOS notification when a window reaches the low level (15% left, 
 
 ## Privacy
 
-Tokko reads local files only, with two exceptions whose quotas live on the vendor's servers:
+Tokko reads local files only, with three exceptions whose quotas live on the vendor's servers:
 
 - **Cursor:** reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. If the login has expired, the card says to open Cursor once.
 - **Claude:** reads Claude Code's login from the Keychain (`Claude Code-credentials`, via `security`, so macOS may ask once) and calls `api.anthropic.com/api/oauth/usage`. Includes chat usage. No login or a failed call falls back to the statusline snapshot, then the transcript estimate.
 - **Copilot:** asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`.
+
+For the desktop widget, Tokko writes `~/Library/Application Support/Tokko/widget/widget.json` (mode 600): agent names, percentages and reset times. The widget is sandboxed and can read that folder and nothing else of yours.
 
 For the 7-day chart, Tokko saves `~/Library/Application Support/Tokko/history.json` (mode 600): agent name, window, percentage and time, at most one point per hour, deleted after 7 days. It never leaves your Mac.
 
@@ -126,7 +136,7 @@ swift run Tokko --snapshot build/popover.png    # render the popover to a PNG
 swift test                                      # unit tests, synthetic fixtures only
 ```
 
-Code: `Collectors.swift` holds the pure collectors for Claude, Codex and Gemini (`now` is injected). `Cursor.swift`, `Copilot.swift` and `Grok.swift` hold the others, `Popover.swift` and `App.swift` the UI, and `Setup.swift` the one-click Claude setup. `Cursor.swift` and `Copilot.swift` use the network for quotas, and `Updates.swift` wraps Sparkle.
+Code: `Sources/TokkoWidget` is the widget, `Sources/TokkoShared` its views and the snapshot the app writes for it. `Collectors.swift` holds the pure collectors for Claude, Codex and Gemini (`now` is injected). `Cursor.swift`, `Copilot.swift` and `Grok.swift` hold the others, `Popover.swift` and `App.swift` the UI, and `Setup.swift` the one-click Claude setup. `Cursor.swift` and `Copilot.swift` use the network for quotas, and `Updates.swift` wraps Sparkle.
 
 ### Releasing
 
