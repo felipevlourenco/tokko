@@ -107,9 +107,9 @@ func sortRows(_ rows: [Row]) -> [Row] {
 
 /// The agent to switch to: the one whose tightest window has the most left.
 /// nil without two exact readings to compare, or when even that one is low.
-func bestRow(_ rows: [Row]) -> Row? {
+func bestRow(_ rows: [Row], low: Double = lowLeft) -> Row? {
     let exact = rows.filter { $0.worstLeft != nil }
-    guard exact.count >= 2, let best = sortRows(exact).last, best.worstLeft! > lowLeft else { return nil }
+    guard exact.count >= 2, let best = sortRows(exact).last, best.worstLeft! > low else { return nil }
     return best
 }
 

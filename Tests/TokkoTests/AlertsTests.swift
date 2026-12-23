@@ -28,6 +28,21 @@ final class AlertsTests: XCTestCase {
         XCTAssertEqual(notices([row(left: 5, reset: 5 * 3600 + 3600)], warned: &warned, now: now).count, 1)
     }
 
+    func testEachLevelWarnsAtItsOwnPoint() {
+        for level in lowLevels {
+            var warned: [String: Double] = [:]
+            XCTAssertEqual(notices([row(left: level + 1)], warned: &warned, low: level, now: now), [])
+            XCTAssertEqual(notices([row(left: level)], warned: &warned, low: level, now: now).count, 1)
+        }
+    }
+
+    func testLoweringTheLevelIsNotAReset() {
+        var warned: [String: Double] = [:]
+        let unknownReset = Row(agent: "Grok", exact: true, week: Win(left: 20, resetsAt: nil, idle: false), asOf: now)
+        XCTAssertEqual(notices([unknownReset], warned: &warned, low: 25, now: now).count, 1)
+        XCTAssertEqual(notices([unknownReset], warned: &warned, low: 10, now: now), [])
+    }
+
     /// A 5 h window with 40% left and 2 h to go: 3 h used 60%, so the rest lasts 2 h.
     private func paced(left: Double, reset: TimeInterval, age: TimeInterval = 0) -> Row {
         Row(agent: "Codex", exact: true,
