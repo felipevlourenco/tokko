@@ -86,6 +86,10 @@ To keep an existing statusline, pass its command as arguments: `"command": "/ful
 - **idle** means the window's reset time has passed, so 100 % is left until your next message.
 - **Sampled N ago** appears when the data is older than 2 minutes. Limits are shared with other surfaces (claude.ai, other machines) that leave no local file, so a percentage can lag behind reality.
 
+## Desktop widget
+
+On macOS 14 or later, right-click the desktop, choose **Edit Widgets** and search for Tokko. The small size shows the menu bar's agent, the medium size up to four agents and the large size up to five, each with its windows and reset times. Only exact readings appear. Tokko has to be running: after 45 minutes without it, the widget says its data is old. macOS decides how often a widget may redraw, so it can lag behind the popover.
+
 ## History
 
 Click a card to chart the last 7 days of its longest window; at least 6 hours of data are needed. Tokko starts collecting when you install the version that has this, and only while it is running. Turning **Usage history chart** off in Settings stops saving and deletes what was saved.
@@ -101,6 +105,8 @@ Tokko reads local files only, with two exceptions whose quotas live on the vendo
 - **Cursor:** reads Cursor's own access token (read-only, never refreshed) and calls `api2.cursor.sh`. If the login has expired, the card says to open Cursor once.
 - **Claude:** reads Claude Code's login from the Keychain (`Claude Code-credentials`, via `security`, so macOS may ask once) and calls `api.anthropic.com/api/oauth/usage`. Includes chat usage. No login or a failed call falls back to the statusline snapshot, then the transcript estimate.
 - **Copilot:** asks the `gh` CLI for your GitHub token (`gh auth token`) and calls `api.github.com/copilot_internal/user`.
+
+For the desktop widget, Tokko writes `~/Library/Application Support/Tokko/widget/widget.json` (mode 600): agent names, percentages and reset times. The widget is sandboxed and can read that folder and nothing else of yours.
 
 For the 7-day chart, Tokko saves `~/Library/Application Support/Tokko/history.json` (mode 600): agent name, window, percentage and time, at most one point per hour, deleted after 7 days. It never leaves your Mac.
 
@@ -126,7 +132,7 @@ swift run Tokko --snapshot build/popover.png    # render the popover to a PNG
 swift test                                      # unit tests, synthetic fixtures only
 ```
 
-Code: `Collectors.swift` holds the pure collectors for Claude, Codex and Gemini (`now` is injected). `Cursor.swift`, `Copilot.swift` and `Grok.swift` hold the others, `Popover.swift` and `App.swift` the UI, and `Setup.swift` the one-click Claude setup. `Cursor.swift` and `Copilot.swift` use the network for quotas, and `Updates.swift` wraps Sparkle.
+Code: `Sources/TokkoWidget` is the widget, `Sources/TokkoShared` its views and the snapshot the app writes for it. `Collectors.swift` holds the pure collectors for Claude, Codex and Gemini (`now` is injected). `Cursor.swift`, `Copilot.swift` and `Grok.swift` hold the others, `Popover.swift` and `App.swift` the UI, and `Setup.swift` the one-click Claude setup. `Cursor.swift` and `Copilot.swift` use the network for quotas, and `Updates.swift` wraps Sparkle.
 
 ### Releasing
 

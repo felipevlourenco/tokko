@@ -24,4 +24,5 @@ jobs:
           plutil -p "$app/Contents/Info.plist" | grep -E 'CFBundleIdentifier|CFBundleShortVersionString|LSUIElement'
           lipo -archs "$app/Contents/MacOS/Tokko"
           test -f "$app/Contents/Resources/AppIcon.icns"
-          codesign -v "$app"
+          test -x "$app/Contents/PlugIns/TokkoWidget.appex/Contents/MacOS/TokkoWidget"
+          codesign -v --deep --strict "$app"

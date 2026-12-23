@@ -163,6 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let popover = NSPopover()
     private var settingsWindow: NSWindow?
     private var titleWatch: AnyCancellable?
+    private let widget = WidgetShare()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         refreshClaudeHook()
@@ -185,6 +186,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 self?.item.button?.image = menuBarImage(agent)
                 self?.item.button?.toolTip = agent ?? "Tokko"
                 self?.item.button?.title = " " + titleText(rows, used: used, pinned: pinned)
+                if let self, let reading {
+                    self.widget.publish(widgetSnapshot(rows, used: used, pinned: pinned, hidden: self.settings.hidden, now: reading.updatedAt))
+                }
             }
     }
 
