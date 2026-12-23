@@ -64,6 +64,14 @@ struct PopoverView: View {
         VStack(spacing: 0) {
             header
                 .padding(.bottom, 10)
+            if let best = bestRow(agents.compactMap(\.reading)), let left = best.worstLeft {
+                Text("Use \(best.agent): \(showUsed ? "\(fmtUsed(left)) used" : "\(fmtPct(left)) left")")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 2)
+                    .padding(.bottom, 9)
+            }
             Divider()
             if scrolls && agents.count > 4 {
                 ScrollView {

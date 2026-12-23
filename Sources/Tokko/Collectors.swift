@@ -105,6 +105,14 @@ func sortRows(_ rows: [Row]) -> [Row] {
     }
 }
 
+/// The agent to switch to: the one whose tightest window has the most left.
+/// nil without two exact readings to compare, or when even that one is low.
+func bestRow(_ rows: [Row]) -> Row? {
+    let exact = rows.filter { $0.worstLeft != nil }
+    guard exact.count >= 2, let best = sortRows(exact).last, best.worstLeft! > lowLeft else { return nil }
+    return best
+}
+
 /// The row the menu bar shows: the `pinned` agent, else (also when it has no exact row) the one with the least left.
 func menuBarRow(_ rows: [Row], pinned: String? = nil) -> Row? {
     let exact = rows.filter { $0.worstLeft != nil }
